@@ -1,3 +1,5 @@
 import type { NextConfig } from "next";
-const nextConfig: NextConfig = { output: "export" };
+
+// The chat route requires a server runtime; static export is no longer used.
+const nextConfig: NextConfig = {};
 export default nextConfig;

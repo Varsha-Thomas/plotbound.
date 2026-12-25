@@ -1,14 +1,11 @@
-# Release roadmap
+# Five-day hackathon roadmap
 
-- v0.1 — Responsive discovery, profiles and browser-local shelf.
-- v0.2 — Interactive chat interface with explicitly labelled local demo conversations.
-- v0.3 — FastAPI and Sarvam conversational integration; curated character persona and fact sheets.
-- v0.4 — Rule-based literary dialogue and passage offers, optional reading, and spoiler checks.
-- v0.5 — Sarvam speech input and output; multilingual interaction.
-- v0.6 — Scene progression and persistent conversation memory.
-- v0.7 — In-story reasoning challenge.
-- v0.8 — Peer challenge prototype.
-- v0.9 — Accessibility, security, usability and performance checks.
-- v1.0 — Hackathon release and demo.
+1. Day 1 — Visual foundation (v0.1.0), Sarvam text chat and public repository (v0.1.1).
+2. Day 2 — Character conversation improvements and grounded, short original dialogue; spoiler checks.
+3. Day 3 — Sarvam STT and TTS, multilingual spoken conversations.
+4. Day 4 — Original cinematic motion design inspired by scroll-based storytelling, interactive in-story reasoning, security and usability checks.
+5. Day 5 — Online demo or recorded demo, setup README and final submission.
 
-Freeze the scope of each release, test it, and commit before beginning another version. The exact Sarvam APIs should be verified when implementing their integration. Do not imply that conversational engagement proves reading habit improvement.
+Use the live Sarvam API before reporting Started. The core feature must work end-to-end before reporting Building. Shipped requires the final submission, setup README and working link or demo clip. The scoring rubric also evaluates functionality, Sarvam depth, usefulness, originality and polish.
+
+Freeze the scope of each release, test it, commit and push before the next. Do not claim that engagement proves reading habit improvement without evidence.

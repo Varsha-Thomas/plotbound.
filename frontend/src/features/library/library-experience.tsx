@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { Icon } from "@/components/icons";
 import { Dialog } from "@/components/dialog";
 import { characters, story, type Character } from "./catalog";
@@ -103,7 +104,7 @@ export function LibraryExperience() {
           </div>
         </section>
       </main>
-      <footer className="footer"><a className="wordmark" href="#"><Icon name="book"/>plotbound<span>.</span></a><span>Version 0.1 · Character discovery</span><a href="#main-content">Back to top ↑</a></footer>
+      <footer className="footer"><a className="wordmark" href="#"><Icon name="book"/>plotbound<span>.</span></a><span>Version 0.1.1 · Character conversations</span><a href="#main-content">Back to top ↑</a></footer>
       {overlay?.type === "character" && (
         <Dialog title={overlay.character.name} onClose={() => setOverlay(null)}>
           <div className={"profile-portrait character-portrait " + overlay.character.portrait}/>
@@ -114,7 +115,7 @@ export function LibraryExperience() {
             <p className="muted">{overlay.character.description}</p>
             <ul className="traits">{overlay.character.traits.map((trait) => <li key={trait}>{trait}</li>)}</ul>
             <button className="button primary full-width" onClick={() => choose(overlay.character)}>Choose {overlay.character.name.split(" ")[0]} <Icon name="arrow" /></button>
-            <p className="note">Character selection is available now. Conversation arrives in the next release.</p>
+            <Link className="button secondary full-width chat-entry" href={"/chat/" + overlay.character.id}>Start conversation <Icon name="arrow"/></Link>
           </div>
         </Dialog>
       )}
@@ -127,6 +128,7 @@ export function LibraryExperience() {
                 <p className="metadata">{story.genre} · {story.year}</p><h3>{story.title}</h3>
                 {selectedCharacter ? <p className="muted">Your selected character: <strong>{selectedCharacter.name}</strong></p> : <p className="muted">Choose a character when you&apos;re ready.</p>}
                 <button className="button primary full-width" onClick={() => { setOverlay(null); document.getElementById("characters")?.scrollIntoView({ behavior: "smooth" }); }}>{selectedCharacter ? "Switch character" : "Choose a character"} <Icon name="arrow"/></button>
+                {selectedCharacter && <Link className="button secondary full-width" href={"/chat/" + selectedCharacter.id}>Start conversation <Icon name="arrow"/></Link>}
                 <button className="text-button" onClick={() => setPreferences(defaultPreferences)}>Remove from shelf</button>
               </div>
             ) : <p className="muted">Your shelf is empty. Save a story or choose a character to make it yours.</p>}

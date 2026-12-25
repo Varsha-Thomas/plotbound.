@@ -1,6 +1,6 @@
 {
   "name": "plotbound-frontend",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "",
   "scripts": {
     "dev": "next dev",
@@ -8,8 +8,8 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --experimental-strip-types --test tests/*.test.mts",
-    "preview": "python3 -m http.server 3000 --directory out",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "start": "next start"
   },
   "keywords": [],
   "author": "",
