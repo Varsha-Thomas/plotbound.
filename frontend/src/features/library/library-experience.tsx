@@ -1,26 +1,41 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import gsap from "gsap";
+import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { Icon } from "@/components/icons";
 import { Dialog } from "@/components/dialog";
-import { characters, story, type Character } from "./catalog";
-import { defaultPreferences, parsePreferences, selectCharacter, SHELF_KEY, toggleSaved, type Preferences } from "./preferences";
+import { Backdrop, useReducedMotion } from "@/features/world/backdrop";
+import { Portrait } from "@/features/world/portrait";
+import { tilt, untilt } from "@/components/tilt";
+import { bookOf, books, castOf, characters, type Character, type World } from "./catalog";
+import { defaultPreferences, parsePreferences, selectCharacter, SHELF_KEY, toggleBook, type Preferences } from "./preferences";
 
 type Overlay = { type: "character"; character: Character } | { type: "shelf" } | null;
+
+const beats = [
+  ["Meet", "Begin with a person, not a page. Ask them anything."],
+  ["Wonder", "They tell you just enough to leave a question open."],
+  ["Read", "Then they hand you the page where it happened."],
+] as const;
 
 export function LibraryExperience() {
   const [preferences, setPreferences] = useState<Preferences>(defaultPreferences);
   const [ready, setReady] = useState(false);
   const [overlay, setOverlay] = useState<Overlay>(null);
-  const [menuOpen, setMenuOpen] = useState(false);
+  const [world, setWorld] = useState<World | null>(null);
+  const root = useRef<HTMLDivElement>(null);
+  const progress = useRef(0);
+  const still = useReducedMotion();
 
   useEffect(() => {
-    requestAnimationFrame(() => {
+    const frame = requestAnimationFrame(() => {
       try { setPreferences(parsePreferences(localStorage.getItem(SHELF_KEY))); }
       catch { /* The experience works without persistent storage. */ }
       setReady(true);
     });
+    return () => cancelAnimationFrame(frame);
   }, []);
 
   useEffect(() => {
@@ -29,11 +44,34 @@ export function LibraryExperience() {
     catch { /* Storage may be disabled by the browser. */ }
   }, [preferences, ready]);
 
-  const selectedCharacter = characters.find((character) => character.id === preferences.characterId);
+  useEffect(() => {
+    gsap.registerPlugin(ScrollTrigger);
+    const context = gsap.context(() => {
+      ScrollTrigger.create({ trigger: "#journey", start: "top top", end: "bottom bottom", onUpdate: (self) => { progress.current = self.progress; } });
+      if (still) return;
+      gsap.utils.toArray<HTMLElement>(".reveal").forEach((element) => {
+        gsap.from(element, { opacity: 0, y: 50, duration: 0.9, ease: "power3.out", scrollTrigger: { trigger: element, start: "top 85%" } });
+      });
+    }, root);
+    return () => context.revert();
+  }, [still]);
 
-  function openShelf() {
-    setMenuOpen(false);
-    setOverlay({ type: "shelf" });
+  // Arriving from a chat via /#library: jump once the scroll triggers are in place.
+  useEffect(() => {
+    if (window.location.hash !== "#library") return;
+    const timer = window.setTimeout(() => {
+      document.getElementById("library")?.scrollIntoView({ behavior: "instant" });
+      ScrollTrigger.update();
+    }, 150);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  // Characters appear after a book is chosen, which changes the page height.
+  useEffect(() => { ScrollTrigger.refresh(); }, [world]);
+
+  function chooseBook(id: World) {
+    setWorld(id);
+    requestAnimationFrame(() => document.getElementById("cast")?.scrollIntoView({ behavior: still ? "auto" : "smooth", block: "nearest" }));
   }
 
   function choose(character: Character) {
@@ -41,101 +79,115 @@ export function LibraryExperience() {
     setOverlay({ type: "shelf" });
   }
 
+  const chosen = characters.find((item) => item.id === preferences.characterId);
+
   return (
-    <>
+    <div ref={root} className="landing" data-world={world ?? "intro"}>
       <header className="header">
         <a className="wordmark" href="#" aria-label="Plotbound home"><Icon name="book" />plotbound<span>.</span></a>
-        <button className="icon-button menu-toggle" onClick={() => setMenuOpen((open) => !open)} aria-expanded={menuOpen} aria-controls="main-nav" aria-label="Toggle navigation"><Icon name={menuOpen ? "close" : "menu"} /></button>
-        <nav id="main-nav" className={menuOpen ? "nav nav-open" : "nav"} aria-label="Main navigation">
-          <a href="#explore" onClick={() => setMenuOpen(false)}>Explore</a>
-          <a href="#characters" onClick={() => setMenuOpen(false)}>Characters</a>
-          <button className="shelf-button" onClick={openShelf}><Icon name="bookmark" /> My shelf {preferences.saved && <span className="shelf-dot" aria-label="One saved story" />}</button>
+        <nav className="nav" aria-label="Main navigation">
+          <a href="#library">Library</a>
+          <button type="button" className="shelf-button" onClick={() => setOverlay({ type: "shelf" })}><Icon name="bookmark" /> My shelf {preferences.savedBooks.length > 0 && <span className="shelf-dot" aria-label={preferences.savedBooks.length + " saved"} />}</button>
         </nav>
       </header>
       <main id="main-content">
-        <section className="hero" aria-labelledby="hero-heading">
-          <div className="hero-shade" aria-hidden="true" />
-          <div className="hero-content">
-            <p className="eyebrow"><span /> Your next story awaits</p>
-            <h1 id="hero-heading">Some stories<br/>are meant to<br/><em>be lived.</em></h1>
-            <p className="hero-description">Meet the characters behind the pages. Discover their secrets, question their choices, and find your own way into the story.</p>
-            <a href="#characters" className="button primary">Meet the characters <Icon name="arrow" /></a>
-            <a className="quiet-link" href="#explore">Explore the first story <Icon name="chevron" /></a>
-          </div>
-          <div className="hero-caption"><span>LONDON, 1892</span><span>Arthur Conan Doyle&apos;s world</span></div>
-        </section>
-        <section id="explore" className="section story-section" aria-labelledby="story-heading">
-          <div className="section-top">
-            <div><p className="eyebrow"><span /> Explore the library</p><h2 id="story-heading">A mystery worth entering.</h2></div>
-            <p className="section-note">Start with a classic. Experience it through the eyes of the people at its heart.</p>
-          </div>
-          <article className="story-panel">
-            <div className="story-cover" role="img" aria-label="Atmospheric Victorian London street" />
-            <div className="story-info">
-              <p className="metadata">{story.genre} <span>·</span> {story.year} <span>·</span> Classic short story</p>
-              <h3>{story.title}</h3><p className="author">{story.author}</p>
-              <p className="muted">{story.description}</p>
-              <div className="story-actions">
-                <a className="button primary" href="#characters">Choose a character <Icon name="arrow" /></a>
-                <button className={"button secondary" + (preferences.saved ? " saved" : "")} aria-pressed={preferences.saved} onClick={() => setPreferences(toggleSaved)}><Icon name={preferences.saved ? "check" : "bookmark"} />{preferences.saved ? "Saved" : "Save story"}</button>
-              </div>
-              <a className="source-link" href={story.source} target="_blank" rel="noreferrer"><Icon name="book"/> Read the original collection <Icon name="chevron" /></a>
+        <div id="journey">
+          <section className="hero" aria-labelledby="hero-heading">
+            <div className="hero-copy">
+            <p className="sticker">✦ your next story awaits</p>
+            <h1 id="hero-heading">
+              <span className="line"><span>Some stories</span></span>{" "}
+              <span className="line"><span>are meant to</span></span>{" "}
+              <span className="line"><span><em>be lived.</em></span></span>
+            </h1>
+            <p className="hero-description">Meet the people inside the classics. Question them, disagree with them, then read the moment for yourself.</p>
+            <a href="#library" className="button primary">Enter the library <Icon name="arrow" /></a>
             </div>
-          </article>
-        </section>
-        <section id="characters" className="section character-section" aria-labelledby="character-heading">
-          <div className="section-top">
-            <div><p className="eyebrow"><span /> Choose your perspective</p><h2 id="character-heading">Meet the characters.</h2></div>
-            <p className="section-note">Two perspectives. One mystery. Who will you meet first?</p>
-          </div>
-          <div className="characters-grid">
-            {characters.map((character) => (
-              <button key={character.id} className="character-card" onClick={() => setOverlay({ type: "character", character })}>
-                <div className={"character-portrait " + character.portrait} aria-hidden="true" />
-                <div className="character-gradient"/>
-                <span className="character-details">
-                  <span className="role">{character.role}</span>
-                  <span className="character-name">{character.name}</span>
-                  <span className="character-description">{character.description}</span>
-                  <span className="profile-link">{selectedCharacter?.id === character.id ? "Selected character" : "Meet " + character.name.split(" ")[0]} <Icon name={selectedCharacter?.id === character.id ? "check" : "arrow"}/></span>
-                </span>
-              </button>
+            <div className="hero-stage"><Backdrop world="intro" progress={progress} /><span className="float-chip one">“i dare you to ask.” — Heathcliff</span><span className="float-chip two">no homework vibes</span></div>
+          </section>
+          <ol className="beats">
+            {beats.map(([title, text], index) => (
+              <li key={title} className="beat reveal" onPointerMove={tilt} onPointerLeave={untilt}><span>{["I", "II", "III"][index]}</span><h2>{title}</h2><p>{text}</p></li>
             ))}
+          </ol>
+        </div>
+        <section id="library" className="library" aria-labelledby="library-heading">
+          <p className="eyebrow reveal">The library</p>
+          <h2 id="library-heading" className="reveal">Choose a world.</h2>
+          <div className="books">
+            {books.map((book) => {
+              const saved = preferences.savedBooks.includes(book.id);
+              return (
+                <article key={book.id} className={"book-entry reveal" + (world === book.id ? " is-selected" : "")}>
+                  <button type="button" className={"book3d book3d-" + book.id} onClick={() => chooseBook(book.id)} aria-pressed={world === book.id} aria-label={"Enter " + book.title}>
+                    <span className="book3d-inner">
+                      <span className="book3d-front"><small>{book.author}</small><strong>{book.title}</strong><small>{book.year}</small></span>
+                      <span className="book3d-spine" /><span className="book3d-pages" />
+                    </span>
+                  </button>
+                  <p className="metadata">{book.mood}</p>
+                  <p className="muted">{book.description}</p>
+                  <p className="metadata">Practise: {book.skill}</p>
+                  <div className="book-actions">
+                    <button type="button" className="button secondary" aria-pressed={saved} aria-label={(saved ? "Saved: " : "Save ") + book.title} onClick={() => setPreferences((previous) => toggleBook(previous, book.id))}><Icon name={saved ? "check" : "bookmark"} />{saved ? "Saved" : "Save"}</button>
+                    <a className="text-button" href={book.source} target="_blank" rel="noreferrer">Original text</a>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+          <div id="cast" aria-live="polite">
+            {world && (
+              <div className="cast" key={world}>
+                <div className="cast-window"><Backdrop world={world} fov={34} /><p>{bookOf(world).mood}</p></div>
+                <h2>Who will you meet in <em>{bookOf(world).title}</em>?</h2>
+                <div className="cast-grid">
+                  {castOf(world).map((character) => (
+                    <button type="button" key={character.id} className="character-card" onPointerMove={tilt} onPointerLeave={untilt} onClick={() => setOverlay({ type: "character", character })}>
+                      <Portrait character={character} className="cameo-large" />
+                      <span className="role">{character.role}</span>
+                      <span className="character-name">{character.name}</span>
+                      <span className="muted">{character.description}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         </section>
       </main>
-      <footer className="footer"><a className="wordmark" href="#"><Icon name="book"/>plotbound<span>.</span></a><span>Version 0.1.1 · Character conversations</span><a href="#main-content">Back to top ↑</a></footer>
+      <footer className="footer"><span>Plotbound · Version 0.3.0</span><span>Classic texts via Project Gutenberg</span><a href="#main-content">Back to top ↑</a></footer>
       {overlay?.type === "character" && (
         <Dialog title={overlay.character.name} onClose={() => setOverlay(null)}>
-          <div className={"profile-portrait character-portrait " + overlay.character.portrait}/>
           <div className="profile-content">
+            <Portrait character={overlay.character} className="cameo-large" />
             <p className="eyebrow">{overlay.character.role}</p>
             <h2>{overlay.character.name}</h2>
-            <p className="profile-quote">“{overlay.character.introduction}”</p>
-            <p className="muted">{overlay.character.description}</p>
+            <p className="profile-quote">{overlay.character.introduction}</p>
             <ul className="traits">{overlay.character.traits.map((trait) => <li key={trait}>{trait}</li>)}</ul>
-            <button className="button primary full-width" onClick={() => choose(overlay.character)}>Choose {overlay.character.name.split(" ")[0]} <Icon name="arrow" /></button>
-            <Link className="button secondary full-width chat-entry" href={"/chat/" + overlay.character.id}>Start conversation <Icon name="arrow"/></Link>
+            <Link className="button primary full-width" href={"/chat/" + overlay.character.id}>Start conversation <Icon name="arrow" /></Link>
+            <button type="button" className="button secondary full-width" onClick={() => choose(overlay.character)}>Keep on my shelf</button>
           </div>
         </Dialog>
       )}
       {overlay?.type === "shelf" && (
         <Dialog title="My shelf" onClose={() => setOverlay(null)}>
-          <div className="shelf-content">
-            <p className="eyebrow"><Icon name="bookmark" /> My shelf</p><h2>Your story begins here.</h2>
-            {preferences.saved ? (
-              <div className="shelf-item">
-                <p className="metadata">{story.genre} · {story.year}</p><h3>{story.title}</h3>
-                {selectedCharacter ? <p className="muted">Your selected character: <strong>{selectedCharacter.name}</strong></p> : <p className="muted">Choose a character when you&apos;re ready.</p>}
-                <button className="button primary full-width" onClick={() => { setOverlay(null); document.getElementById("characters")?.scrollIntoView({ behavior: "smooth" }); }}>{selectedCharacter ? "Switch character" : "Choose a character"} <Icon name="arrow"/></button>
-                {selectedCharacter && <Link className="button secondary full-width" href={"/chat/" + selectedCharacter.id}>Start conversation <Icon name="arrow"/></Link>}
-                <button className="text-button" onClick={() => setPreferences(defaultPreferences)}>Remove from shelf</button>
+          <div className="profile-content">
+            <p className="eyebrow">My shelf</p>
+            <h2>Your stories.</h2>
+            {chosen && <p>Your selected character: <strong>{chosen.name}</strong></p>}
+            {preferences.savedBooks.length === 0 && <p className="muted">Your shelf is empty. Save a book or keep a character.</p>}
+            {books.filter((book) => preferences.savedBooks.includes(book.id)).map((book) => (
+              <div className="shelf-item" key={book.id}>
+                <h3>{book.title}</h3>
+                <button type="button" className="text-button" onClick={() => setPreferences((previous) => toggleBook(previous, book.id))} aria-label={"Remove " + book.title}>Remove</button>
               </div>
-            ) : <p className="muted">Your shelf is empty. Save a story or choose a character to make it yours.</p>}
+            ))}
+            {chosen && <Link className="button primary full-width" href={"/chat/" + chosen.id}>Continue with {chosen.name} <Icon name="arrow" /></Link>}
             <p className="note">Your shelf is saved in this browser. No account needed.</p>
           </div>
         </Dialog>
       )}
-    </>
+    </div>
   );
 }

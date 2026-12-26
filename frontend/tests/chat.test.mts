@@ -6,7 +6,7 @@ import { requestSarvamReply, SARVAM_ENDPOINT, SARVAM_MODEL, SarvamError } from "
 import { handleChat } from "../src/features/chat/request-handler.ts";
 
 const input = {
-  characterId: "sherlock",
+  characterId: "darcy",
   language: "tanglish",
   messages: [{ role: "user", content: "Vanakkam!" }],
 };
@@ -27,10 +27,11 @@ test("only curated characters, languages and alternating messages are valid", ()
 test("character and language prompt preserve opening scene", () => {
   const parsed = parseChatRequest(input)!;
   const prompt = createPersonaPrompt(parsed);
-  assert.match(prompt, /Sherlock Holmes/);
+  assert.match(prompt, /Mr\. Darcy/);
+  assert.match(prompt, /Never engage in romantic/);
   assert.match(prompt, /Tamil written in Latin script/);
-  assert.match(prompt, /do not reveal later clues/);
-  assert.match(createPersonaPrompt({ ...parsed, characterId: "helen", language: "ta" }), /Helen Stoner/);
+  assert.match(prompt, /do not reveal later events/);
+  assert.match(createPersonaPrompt({ ...parsed, characterId: "catherine", language: "ta" }), /Catherine Earnshaw/);
 });
 
 test("Sarvam adapter calls documented endpoint, uses server key and parses response", async () => {

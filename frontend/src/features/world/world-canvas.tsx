@@ -1,0 +1,249 @@
+"use client";
+
+import { Canvas, useFrame, useThree } from "@react-three/fiber";
+import { useMemo, useRef } from "react";
+import * as THREE from "three";
+
+export type Scene = "intro" | "pride" | "wuthering";
+
+const palette: Record<Scene, { sky: string; fog: [number, number] }> = {
+  intro: { sky: "#e6e0ff", fog: [10, 30] },
+  pride: { sky: "#1d140f", fog: [9, 30] },
+  wuthering: { sky: "#0c1218", fog: [7, 28] },
+};
+
+/** Repeatable pseudo-random numbers, so a scene looks the same on every visit. */
+function seeded(seed: number) {
+  return () => {
+    seed = (seed * 16807) % 2147483647;
+    return (seed - 1) / 2147483646;
+  };
+}
+
+function Rig({ progress, still }: { progress?: { current: number }; still: boolean }) {
+  useFrame(({ camera, pointer }) => {
+    const p = progress?.current ?? 0;
+    const x = still ? 0 : pointer.x * 0.5;
+    const y = still ? 0 : pointer.y * 0.25;
+    camera.position.x += (x + Math.sin(p * Math.PI) * 1.6 - camera.position.x) * 0.04;
+    camera.position.y += (1.6 + y + p * 0.8 - camera.position.y) * 0.04;
+    camera.position.z += (8 - p * 2.5 - camera.position.z) * 0.04;
+    camera.lookAt(0, 1.3, 0);
+  });
+  return null;
+}
+
+type Drift = "float" | "fall" | "rain";
+
+/** One instanced mesh for dust, pages, petals or rain. */
+function Particles({ count, drift, color, size, seed, still, opacity = 1 }: {
+  count: number; drift: Drift; color: string; size: [number, number]; seed: number; still: boolean; opacity?: number;
+}) {
+  const mesh = useRef<THREE.InstancedMesh>(null);
+  const dummy = useMemo(() => new THREE.Object3D(), []);
+  const items = useMemo(() => {
+    const random = seeded(seed);
+    return Array.from({ length: count }, () => ({
+      x: (random() - 0.5) * 16, y: random() * 8 - 1, z: (random() - 0.6) * 12,
+      spin: random() * Math.PI * 2, speed: 0.4 + random(),
+    }));
+  }, [count, seed]);
+
+  useFrame(({ clock }) => {
+    if (!mesh.current) return;
+    const t = still ? 0 : clock.elapsedTime;
+    items.forEach((item, i) => {
+      const fall = drift === "rain" ? 7 : drift === "fall" ? 0.45 : -0.08;
+      const y = ((((item.y - t * fall * item.speed + 1) % 8) + 8) % 8) - 1;
+      const sway = drift === "rain" ? 0 : Math.sin(t * 0.4 * item.speed + item.spin) * 0.35;
+      dummy.position.set(item.x + sway, y, item.z);
+      if (drift === "rain") dummy.rotation.set(0, 0, 0.12);
+      else dummy.rotation.set(t * 0.3 * item.speed + item.spin, item.spin, Math.sin(t * item.speed + item.spin));
+      dummy.updateMatrix();
+      mesh.current!.setMatrixAt(i, dummy.matrix);
+    });
+    mesh.current.instanceMatrix.needsUpdate = true;
+  });
+
+  return (
+    <instancedMesh ref={mesh} args={[undefined, undefined, count]} frustumCulled={false}>
+      <planeGeometry args={size} />
+      <meshBasicMaterial color={color} transparent opacity={opacity} side={THREE.DoubleSide} depthWrite={false} />
+    </instancedMesh>
+  );
+}
+
+function Tome({ still }: { still: boolean }) {
+  const group = useRef<THREE.Group>(null);
+  const narrow = useThree((state) => state.viewport.aspect < 0.95);
+  useFrame(({ clock }) => {
+    if (!group.current || still) return;
+    const t = clock.elapsedTime;
+    group.current.position.y = 1.4 + Math.sin(t * 0.7) * 0.12;
+    group.current.rotation.y = -0.5 + Math.sin(t * 0.25) * 0.25;
+  });
+  return (
+    <group ref={group} position={[0, 1.4, 0]} rotation={[0.55, -0.5, 0.08]} scale={narrow ? 0.75 : 1}>
+      {[-1, 1].map((side) => (
+        <group key={side} rotation={[0, -side * 0.22, 0]}>
+          <mesh position={[side * 0.95, -0.02, -0.09]}>
+            <boxGeometry args={[1.95, 2.6, 0.1]} />
+            <meshStandardMaterial color="#ff7a59" roughness={0.5} />
+          </mesh>
+          {[0, 1, 2, 3].map((leaf) => (
+            <mesh key={leaf} position={[side * 0.9, 0, leaf * 0.035]} rotation={[0, side * leaf * 0.02, 0]}>
+              <boxGeometry args={[1.78 - leaf * 0.02, 2.42, 0.02]} />
+              <meshStandardMaterial color="#fffaf0" roughness={0.9} />
+            </mesh>
+          ))}
+          {Array.from({ length: 11 }, (_, line) => (
+            <mesh key={line} position={[side * 0.9, 0.85 - line * 0.17, 0.125]}>
+              <planeGeometry args={[line === 10 ? 0.7 : 1.35, 0.028]} />
+              <meshBasicMaterial color="#8b7cf6" />
+            </mesh>
+          ))}
+        </group>
+      ))}
+    </group>
+  );
+}
+
+function Column({ x, z }: { x: number; z: number }) {
+  return (
+    <group position={[x, 0, z]}>
+      <mesh position={[0, 0.1, 0]}><boxGeometry args={[0.8, 0.2, 0.8]} /><meshStandardMaterial color="#cdbb9a" /></mesh>
+      <mesh position={[0, 2.2, 0]}><cylinderGeometry args={[0.24, 0.3, 4, 16]} /><meshStandardMaterial color="#d9c9a8" roughness={0.7} /></mesh>
+      <mesh position={[0, 4.3, 0]}><boxGeometry args={[0.75, 0.2, 0.75]} /><meshStandardMaterial color="#cdbb9a" /></mesh>
+    </group>
+  );
+}
+
+function Ballroom({ still }: { still: boolean }) {
+  return (
+    <group>
+      {[-1, 1].flatMap((side) => [0, 1, 2].map((i) => <Column key={`${side}${i}`} x={side * (3.6 + i * 0.25)} z={-i * 3} />))}
+      {[0, -3, -6].map((z) => (
+        <mesh key={z} position={[0, 4.35, z]}><torusGeometry args={[3.7, 0.11, 8, 48, Math.PI]} /><meshStandardMaterial color="#cdbb9a" /></mesh>
+      ))}
+      {/* Tall windows onto the evening garden */}
+      {[-2.2, 0, 2.2].map((x) => (
+        <group key={x} position={[x, 2.3, -8.5]}>
+          <mesh><planeGeometry args={[1.3, 3.4]} /><meshBasicMaterial color="#c98e5a" fog={false} transparent opacity={0.55} /></mesh>
+          <mesh position={[0, 1.7, 0]}><circleGeometry args={[0.65, 24, 0, Math.PI]} /><meshBasicMaterial color="#c98e5a" fog={false} transparent opacity={0.55} /></mesh>
+          <mesh position={[0, 0, 0.02]}><planeGeometry args={[0.07, 3.4]} /><meshBasicMaterial color="#2a1c12" /></mesh>
+          <mesh position={[0, 0.3, 0.02]}><planeGeometry args={[1.3, 0.07]} /><meshBasicMaterial color="#2a1c12" /></mesh>
+        </group>
+      ))}
+      {/* Chandelier */}
+      <group position={[0, 4.4, -2]}>
+        <mesh rotation={[Math.PI / 2, 0, 0]}><torusGeometry args={[1, 0.04, 8, 40]} /><meshStandardMaterial color="#c9a35c" metalness={0.8} roughness={0.3} /></mesh>
+        {Array.from({ length: 10 }, (_, i) => {
+          const a = (i / 10) * Math.PI * 2;
+          return <mesh key={i} position={[Math.cos(a), 0.18, Math.sin(a)]}><sphereGeometry args={[0.055, 8, 8]} /><meshBasicMaterial color="#ffd99a" /></mesh>;
+        })}
+        <pointLight color="#ffc77d" intensity={28} distance={14} />
+      </group>
+      {[-2.7, 2.7].map((x) => (
+        <group key={x} position={[x, 0, 0.5]}>
+          <mesh position={[0, 0.3, 0]}><cylinderGeometry args={[0.28, 0.2, 0.6, 12]} /><meshStandardMaterial color="#8d6f4e" /></mesh>
+          <mesh position={[0, 1.15, 0]}><coneGeometry args={[0.42, 1.3, 14]} /><meshStandardMaterial color="#4b5b39" roughness={1} /></mesh>
+        </group>
+      ))}
+      <mesh rotation={[-Math.PI / 2, 0, 0]}><planeGeometry args={[40, 40]} /><meshStandardMaterial color="#4a3326" roughness={0.35} metalness={0.2} /></mesh>
+      <Particles count={70} drift="fall" color="#e7b9a8" size={[0.07, 0.05]} seed={7} still={still} />
+    </group>
+  );
+}
+
+function Tree({ x, z, lean }: { x: number; z: number; lean: number }) {
+  const branches: [number, number, number][] = [[1.1, 0.9, 1], [1.5, -0.7, 0.8], [1.9, 1.1, 0.7], [2.1, -0.2, 0.6]];
+  return (
+    <group position={[x, 0, z]} rotation={[0, 0, lean]}>
+      <mesh position={[0, 1, 0]}><cylinderGeometry args={[0.05, 0.16, 2, 6]} /><meshStandardMaterial color="#10100e" /></mesh>
+      {branches.map(([y, angle, length]) => (
+        <group key={y} position={[0, y, 0]} rotation={[0, 0, angle]}>
+          <mesh position={[0, length / 2, 0]}><cylinderGeometry args={[0.012, 0.05, length, 5]} /><meshStandardMaterial color="#10100e" /></mesh>
+        </group>
+      ))}
+    </group>
+  );
+}
+
+function Moor({ still }: { still: boolean }) {
+  const lightning = useRef<THREE.DirectionalLight>(null);
+  const ground = useMemo(() => {
+    const geometry = new THREE.PlaneGeometry(50, 40, 90, 70);
+    const points = geometry.attributes.position;
+    for (let i = 0; i < points.count; i++) {
+      const x = points.getX(i), y = points.getY(i);
+      const near = Math.min(1, Math.abs(x) / 5);
+      points.setZ(i, (Math.sin(x * 0.55) * Math.cos(y * 0.4) * 0.7 + Math.sin(x * 1.7 + y) * 0.12) * near);
+    }
+    geometry.computeVertexNormals();
+    return geometry;
+  }, []);
+
+  // One soft, slow swell of light; deliberately not a rapid flash.
+  useFrame(({ clock }) => {
+    if (!lightning.current) return;
+    const phase = clock.elapsedTime % 11;
+    lightning.current.intensity = !still && phase < 1.2 ? Math.sin((phase / 1.2) * Math.PI) * 1.6 : 0;
+  });
+
+  return (
+    <group>
+      <directionalLight ref={lightning} position={[-4, 6, -6]} color="#bcd4ff" intensity={0} />
+      <directionalLight position={[5, 7, 2]} color="#8fa9c9" intensity={1.1} />
+      <mesh geometry={ground} rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.05, -6]}><meshStandardMaterial color="#2c3428" roughness={1} /></mesh>
+      <mesh position={[-4.2, 5.2, -12]}><circleGeometry args={[0.8, 32]} /><meshBasicMaterial color="#d8e2ea" fog={false} /></mesh>
+      <group position={[1.6, 0.2, -6]}>
+        {([[0, 1, 2.6, 2], [-1.9, 0.75, 1.4, 1.5], [1.75, 0.85, 1.1, 1.7]] as const).map(([x, y, width, height]) => (
+          <group key={x} position={[x, y, 0]}>
+            <mesh><boxGeometry args={[width, height, 1.4]} /><meshStandardMaterial color="#262a2c" /></mesh>
+            <mesh position={[0, height / 2 + 0.35, 0]} rotation={[0, Math.PI / 4, 0]} scale={[width * 0.72, 0.7, 1]}><coneGeometry args={[1, 1, 4]} /><meshStandardMaterial color="#15181a" /></mesh>
+            <mesh position={[width * 0.3, height / 2 + 0.55, 0]}><boxGeometry args={[0.18, 0.7, 0.18]} /><meshStandardMaterial color="#1c1f21" /></mesh>
+          </group>
+        ))}
+        {([[-0.6, 1.3], [0.55, 0.75], [-1.9, 0.75]] as const).map(([x, y]) => (
+          <mesh key={x + y} position={[x, y, 0.72]}><planeGeometry args={[0.24, 0.36]} /><meshBasicMaterial color="#f0b45c" fog={false} /></mesh>
+        ))}
+        <pointLight position={[0, 1, 1.4]} color="#f0a54c" intensity={5} distance={6} />
+      </group>
+      <Tree x={-3.4} z={-2} lean={-0.22} />
+      <Tree x={-5.2} z={-5} lean={-0.3} />
+      <Tree x={5} z={-3.5} lean={-0.18} />
+      <Particles count={420} drift="rain" color="#a9c0d6" size={[0.006, 0.28]} seed={11} still={still} opacity={0.35} />
+      <Particles count={50} drift="float" color="#8a9aa6" size={[0.04, 0.02]} seed={3} still={still} opacity={0.5} />
+    </group>
+  );
+}
+
+export default function WorldCanvas({ scene, fov, progress, still, paused }: {
+  scene: Scene; fov: number; progress?: { current: number }; still: boolean; paused: boolean;
+}) {
+  const { sky, fog } = palette[scene];
+  return (
+    <Canvas
+      dpr={[1, 1.5]}
+      frameloop={paused ? "never" : still ? "demand" : "always"}
+      camera={{ position: [0, 1.6, 8], fov }}
+      eventSource={typeof document === "undefined" ? undefined : document.body}
+      eventPrefix="client"
+    >
+      <color attach="background" args={[sky]} />
+      <fog attach="fog" args={[sky, fog[0], fog[1]]} />
+      <ambientLight intensity={scene === "wuthering" ? 0.7 : 0.9} />
+      <directionalLight position={[3, 5, 6]} intensity={scene === "wuthering" ? 0.5 : 1.3} color="#ffe6c2" />
+      <Rig progress={progress} still={still} />
+      {scene === "intro" && (
+        <>
+          <Tome still={still} />
+          <Particles count={34} drift="float" color="#ff7a59" size={[0.2, 0.28]} seed={21} still={still} opacity={0.6} />
+          <Particles count={220} drift="float" color="#6c5ce7" size={[0.05, 0.05]} seed={5} still={still} opacity={0.6} />
+        </>
+      )}
+      {scene === "pride" && <Ballroom still={still} />}
+      {scene === "wuthering" && <Moor still={still} />}
+    </Canvas>
+  );
+}

@@ -1,7 +1,7 @@
 import { parseChatRequest } from "./contracts.ts";
 import { requestSarvamReply, SarvamError } from "./sarvam.ts";
 
-const MAX_BODY_BYTES = 32_000;
+const MAX_BODY_BYTES = 64_000;
 
 async function readLimitedBody(request: Request): Promise<string | null> {
   if (!request.body) return null;

@@ -1,30 +1,69 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import Link from "next/link";
 import { Icon } from "@/components/icons";
-import { characters, story, type Character } from "@/features/library/catalog";
+import { bookOf, castOf, characters, type Character } from "@/features/library/catalog";
+import { OpenBook } from "@/features/world/open-book";
+import { Portrait } from "@/features/world/portrait";
+import { Backdrop } from "@/features/world/backdrop";
 import { languages, MAX_HISTORY, MAX_MESSAGE_LENGTH, type ChatMessage, type Language } from "./contracts";
 
-export function CharacterChat({ character }: { character: Character }) {
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
+type Histories = Record<string, ChatMessage[]>;
+
+const quickReplies = [
+  ["👀 wait, why?", "Wait, why do you say that?"],
+  ["🔥 hot take: you're wrong", "Hot take: I think you're wrong. Change my mind."],
+  ["🤔 what would you do?", "What would you do if you were me?"],
+] as const;
+
+const WIDE = "(min-width: 821px)";
+function watchWidth(change: () => void) {
+  const media = window.matchMedia(WIDE);
+  media.addEventListener("change", change);
+  return () => media.removeEventListener("change", change);
+}
+
+export function CharacterChat({ character: initial }: { character: Character }) {
+  const [activeId, setActiveId] = useState(initial.id);
+  const [histories, setHistories] = useState<Histories>({});
   const [language, setLanguage] = useState<Language>("en");
   const [draft, setDraft] = useState("");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
+  const wide = useSyncExternalStore(watchWidth, () => window.matchMedia(WIDE).matches, () => true);
   const thread = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
 
+  const character = characters.find((item) => item.id === activeId) ?? initial;
+  const book = bookOf(character.bookId);
+  const messages = histories[activeId] ?? [];
+  const firstName = character.name.replace("Mr. ", "").split(" ")[0];
+
   useEffect(() => {
     if (thread.current) thread.current.scrollTop = thread.current.scrollHeight;
-  }, [messages, pending, error]);
+  }, [activeId, histories, pending, error]);
 
-  async function send(event: FormEvent<HTMLFormElement>) {
+  function switchTo(next: Character) {
+    if (pending || next.id === activeId) return;
+    setActiveId(next.id);
+    setError("");
+    setDraft("");
+    window.history.replaceState(null, "", "/chat/" + next.id);
+  }
+
+  function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const content = draft.trim();
+    void send(draft);
+  }
+
+  async function send(text: string) {
+    const content = text.trim();
     if (!content || pending) return;
-    const next: ChatMessage[] = [...messages, { role: "user", content }];
-    setMessages(next);
+    const id = activeId;
+    const previous = messages;
+    const next: ChatMessage[] = [...previous, { role: "user", content }];
+    setHistories((all) => ({ ...all, [id]: next }));
     setDraft("");
     setError("");
     setPending(true);
@@ -32,15 +71,15 @@ export function CharacterChat({ character }: { character: Character }) {
       const response = await fetch("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ characterId: character.id, language, messages: next.slice(-MAX_HISTORY) }),
+        body: JSON.stringify({ characterId: id, language, messages: next.slice(-MAX_HISTORY) }),
       });
       const data = await response.json();
       if (!response.ok || typeof data.reply !== "string") {
         throw new Error(typeof data.error === "string" ? data.error : "Conversation failed. Please try again.");
       }
-      setMessages([...next, { role: "assistant", content: data.reply }]);
+      setHistories((all) => ({ ...all, [id]: [...next, { role: "assistant", content: data.reply }] }));
     } catch (failure) {
-      setMessages(messages);
+      setHistories((all) => ({ ...all, [id]: previous }));
       setDraft(content);
       setError(failure instanceof Error ? failure.message : "Connection failed. Please try again.");
     } finally {
@@ -50,30 +89,44 @@ export function CharacterChat({ character }: { character: Character }) {
   }
 
   return (
-    <div className="chat-page">
-      <header className="header chat-header">
+    <div className="chat-page" data-world={book.id}>
+      <header className="header">
         <Link href="/" className="wordmark" aria-label="Plotbound home"><Icon name="book"/>plotbound<span>.</span></Link>
-        <Link className="quiet-link" href="/#characters">Explore characters <Icon name="chevron"/></Link>
+        <Link className="quiet-link" href="/#library">The library <Icon name="chevron"/></Link>
       </header>
       <main className="chat-layout">
-        <aside className="chat-scene">
-          <div className={"chat-scene-art character-portrait " + character.portrait} aria-hidden="true"/>
-          <div className="chat-scene-shade"/>
-          <div className="chat-scene-caption">
-            <p className="eyebrow"><span /> {character.role}</p>
+        <div className="chat-scene">
+          <Backdrop world={book.id} fov={34} />
+          <div className="chat-scene-caption" key={character.id}>
+            <p className="sticker">{book.title}</p>
             <h1>{character.name}</h1>
-            <p>{story.title}</p>
           </div>
+        </div>
+        <aside className="story-side" aria-label="About this scene">
+          <details open={wide} key={String(wide)}>
+            <summary>About this scene</summary>
+            <h3>Where you are</h3>
+            <p>{book.where}</p>
+            <h3>Who’s who</h3>
+            <ul>{book.people.map(([name, note]) => <li key={name}><b>{name}</b>{note}</li>)}</ul>
+            <h3>Their vibe</h3>
+            <p>{character.description}</p>
+            <p className="tags">{character.traits.map((trait) => <span key={trait}>{trait}</span>)}</p>
+          </details>
         </aside>
         <section className="chat-panel" aria-label="Character conversation">
           <div className="chat-panel-header">
-            <div>
-              <p className="eyebrow">Sarvam AI · Role-play</p>
-              <h2>{character.name}</h2>
+            <div className="chat-switcher" role="group" aria-label="Switch character">
+              {castOf(book.id).map((item) => (
+                <button type="button" key={item.id} className="chip" onClick={() => switchTo(item)} disabled={pending} aria-label={"Chat with " + item.name} aria-pressed={item.id === activeId}>
+                  <Portrait character={item} /><span>{item.name.replace(" Bennet", "").replace(" Earnshaw", "")}</span>
+                </button>
+              ))}
             </div>
-            <div className="chat-switcher" aria-label="Switch character">
-              {characters.map((item) => <Link className={"chat-avatar character-portrait " + item.portrait} key={item.id} href={"/chat/" + item.id} aria-label={"Chat with " + item.name} aria-current={item.id === character.id ? "page" : undefined} title={item.name}/>)}
-            </div>
+            <select id="chat-language" aria-label="Language" value={language} disabled={pending} onChange={(event) => setLanguage(event.target.value as Language)}>
+              {languages.map((item) => <option value={item.id} key={item.id}>{item.label}</option>)}
+            </select>
+            <button type="button" className="text-button chat-reset" disabled={pending || messages.length === 0} onClick={() => { setHistories((all) => ({ ...all, [activeId]: [] })); setError(""); setDraft(""); }}>Reset</button>
           </div>
           <div className="chat-thread" ref={thread} role="log" aria-label="Conversation messages" aria-live="polite">
             <div className="chat-message assistant">
@@ -81,34 +134,39 @@ export function CharacterChat({ character }: { character: Character }) {
               <p>{character.introduction}</p>
             </div>
             {messages.map((message, index) => (
-              <div className={"chat-message " + message.role} key={index}>
+              <div className={"chat-message " + message.role} key={activeId + index}>
                 <span className="chat-speaker">{message.role === "user" ? "You" : character.name + " · AI"}</span>
                 <p>{message.content}</p>
               </div>
             ))}
-            {pending && <div className="chat-message assistant pending" role="status">Thinking…</div>}
-            {error && <p className="chat-error" role="alert">{error}</p>}
-            {messages.length === 0 && !pending &&
-              <div className="chat-prompts">
-                {(character.id === "sherlock" ? ["What makes a good detective?", "Tell me about your latest case."] : ["What brings you to Baker Street?", "What are you worried about?"]).map(prompt =>
-                  <button className="chat-suggestion" key={prompt} onClick={() => { setDraft(prompt); input.current?.focus(); }}>{prompt}</button>
-                )}
+            {/* The page is offered once the reader has had a first answer. */}
+            {castOf(book.id).map((item) => (
+              <div key={item.id} hidden={item.id !== activeId || (histories[item.id]?.length ?? 0) < 2}>
+                <OpenBook book={book} passage={item.passage} speaker={item.name} />
               </div>
-            }
+            ))}
+            {pending && <div className="chat-message assistant pending" role="status">{firstName} is typing<i /><i /><i /></div>}
+            {!pending && messages.at(-1)?.role === "assistant" && (
+              <div className="chat-prompts" aria-label="Quick replies">
+                {quickReplies.map(([label, text]) => <button type="button" className="chat-suggestion" key={label} onClick={() => void send(text)}>{label}</button>)}
+              </div>
+            )}
+            {error && <p className="chat-error" role="alert">{error}</p>}
+            {messages.length === 0 && !pending && (
+              <div className="chat-prompts">
+                {character.prompts.map((prompt) => (
+                  <button type="button" className="chat-suggestion" key={prompt} onClick={() => { setDraft(prompt); input.current?.focus(); }}>{prompt}</button>
+                ))}
+              </div>
+            )}
           </div>
           <div className="chat-footer">
-            <div className="chat-controls">
-              <label htmlFor="chat-language">Language</label>
-              <select id="chat-language" value={language} disabled={pending} onChange={(event) => setLanguage(event.target.value as Language)}>
-                {languages.map(item => <option value={item.id} key={item.id}>{item.label}</option>)}
-              </select>
-              <button className="text-button chat-reset" disabled={pending || messages.length === 0} onClick={() => { setMessages([]); setError(""); setDraft(""); }}>Reset</button>
-            </div>
-            <form className="chat-form" onSubmit={send}>
-              <input ref={input} aria-label="Message" placeholder="Ask your character…" value={draft} onChange={(event) => setDraft(event.target.value)} maxLength={MAX_MESSAGE_LENGTH} disabled={pending} />
+            <form className="chat-form" onSubmit={submit}>
+              <input ref={input} aria-label="Message" placeholder={"Ask " + firstName + "…"} value={draft} onChange={(event) => setDraft(event.target.value)} maxLength={MAX_MESSAGE_LENGTH} disabled={pending} />
+              <button type="button" className="mic" disabled aria-label="Voice is coming soon" title="Voice is coming soon"><Icon name="mic"/></button>
               <button className="button primary" type="submit" disabled={pending || !draft.trim()} aria-label="Send message"><Icon name="arrow"/></button>
             </form>
-            <p className="chat-disclosure">AI-generated dialogue may be inaccurate. Messages are sent to Sarvam; avoid sensitive information. <a href={story.source} target="_blank" rel="noreferrer">Read the original</a>.</p>
+            <p className="chat-disclosure">AI-generated dialogue may be inaccurate. Messages are sent to Sarvam; avoid sensitive information.</p>
           </div>
         </section>
       </main>
