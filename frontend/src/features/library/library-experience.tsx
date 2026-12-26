@@ -9,6 +9,7 @@ import { Dialog } from "@/components/dialog";
 import { Backdrop, useReducedMotion } from "@/features/world/backdrop";
 import { Portrait } from "@/features/world/portrait";
 import { tilt, untilt } from "@/components/tilt";
+import { fresh, parseProgress, PROGRESS_KEY, turnsLeft, type Progress } from "@/features/chat/progress";
 import { bookOf, books, castOf, characters, genres, upcoming, type Character, type Genre, type World } from "./catalog";
 import { defaultPreferences, parsePreferences, selectCharacter, SHELF_KEY, toggleBook, type Preferences } from "./preferences";
 
@@ -20,7 +21,51 @@ const beats = [
   ["Read", "Then they hand you the page where it happened."],
 ] as const;
 
+/** Original line artwork: an arched window with ivy, in the site's own colours. */
+function RoomArt() {
+  return (
+    <svg className="room-art" viewBox="0 0 1200 520" preserveAspectRatio="xMidYMin slice" aria-hidden="true">
+      <path d="M270 520V290C270 -50 930 -50 930 290V520Z" fill="#efecff" />
+      <g fill="none" stroke="#d6cffa" strokeWidth="5">
+        <path d="M270 520V290C270 -50 930 -50 930 290V520M435 80V520M600 40V520M765 80V520M270 290H930M290 180H910" />
+      </g>
+      {Array.from({ length: 46 }, (_, i) => {
+        const left = i % 2 === 0;
+        const x = (left ? 225 : 905) + ((i * 37) % 80);
+        const y = 60 + ((i * 53) % 400);
+        return <ellipse key={i} cx={x} cy={y} rx="15" ry="7" transform={"rotate(" + ((i * 47) % 180) + " " + x + " " + y + ")"} fill={i % 7 === 0 ? "#dcff5f" : i % 3 === 0 ? "#a9c19a" : "#c6d8b8"} />;
+      })}
+    </svg>
+  );
+}
+
+/** Original cover pictures: a figure in a gown, and a house on the moor. */
+function CoverArt({ world }: { world: World }) {
+  return (
+    <svg className="cover-art" viewBox="0 0 100 100" aria-hidden="true">
+      {world === "pride" ? (
+        <>
+          <path d="M18 92V42C18 -2 82 -2 82 42V92Z" fill="#fff6ee" />
+          <path d="M50 36C42 36 43 24 50 24S58 36 50 36ZM46 36H54L56 50C66 64 72 80 76 92H24C28 80 34 64 44 50Z" fill="#c2410c" />
+          <circle cx="54" cy="23" r="4" fill="#c2410c" />
+          <path d="M44 50H56" stroke="#fff6ee" strokeWidth="2.5" />
+        </>
+      ) : (
+        <>
+          <circle cx="72" cy="22" r="11" fill="#fff" />
+          <path d="M28 70V46L40 32L52 46V50L66 34L80 50V70Z" fill="#23304f" />
+          <path d="M70 34H75V44H70Z" fill="#23304f" />
+          <path d="M34 52H40V60H34ZM62 54H68V62H62Z" fill="#ffd27a" />
+          <path d="M14 76L17 52L8 42L18 48L19 34L22 49L30 40L21 56L20 76Z" fill="#23304f" />
+          <path d="M0 92V76Q28 62 54 70T100 70V92Z" fill="#7d8fd1" />
+        </>
+      )}
+    </svg>
+  );
+}
+
 export function LibraryExperience() {
+  const [progressByCharacter, setProgressByCharacter] = useState<Progress>({});
   const [preferences, setPreferences] = useState<Preferences>(defaultPreferences);
   const [ready, setReady] = useState(false);
   const [overlay, setOverlay] = useState<Overlay>(null);
@@ -36,6 +81,15 @@ export function LibraryExperience() {
       try { setPreferences(parsePreferences(localStorage.getItem(SHELF_KEY))); }
       catch { /* The experience works without persistent storage. */ }
       setReady(true);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, []);
+
+  // Real reading progress, saved by the chat page in this browser.
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => {
+      try { setProgressByCharacter(parseProgress(localStorage.getItem(PROGRESS_KEY))); }
+      catch { /* Storage may be disabled by the browser. */ }
     });
     return () => cancelAnimationFrame(frame);
   }, []);
@@ -74,6 +128,7 @@ export function LibraryExperience() {
   const matches = (item: { genres: readonly string[] }) => genre === "All" || item.genres.includes(genre);
   const shownBooks = books.filter(matches);
   const shownUpcoming = upcoming.filter(matches);
+  const started = characters.filter((character) => { const entry = progressByCharacter[character.id]; return entry && (entry.used > 0 || entry.level === 2); });
 
   function chooseBook(id: World) {
     setWorld(id);
@@ -113,6 +168,7 @@ export function LibraryExperience() {
               <Backdrop world="intro" progress={progress} controls={tome} />
               <span className="stage-hint">drag to spin the book</span>
               <span className="float-chip two">no homework vibes</span>
+              <Link className="ask-bubble" href="/chat/heathcliff">“Why are you so angry, Heathcliff?” <b>Ask him →</b></Link>
               <div className="stage-controls">
                 <button type="button" disabled={!tome.open} onClick={() => setTome((value) => ({ ...value, flips: value.flips + 1 }))}>Turn the page</button>
                 <button type="button" aria-pressed={!tome.open} onClick={() => setTome((value) => ({ ...value, open: !value.open }))}>{tome.open ? "Close the cover" : "Open the cover"}</button>
@@ -121,30 +177,74 @@ export function LibraryExperience() {
           </section>
           <ol className="beats">
             {beats.map(([title, text], index) => (
-              <li key={title} className="beat reveal" onPointerMove={tilt} onPointerLeave={untilt}><span>{["I", "II", "III"][index]}</span><h2>{title}</h2><p>{text}</p></li>
+              <li key={title} className="beat reveal" onPointerMove={tilt} onPointerLeave={untilt}><span>{["I", "II", "III"][index]}</span><h2>{title}</h2><p>{text}</p>{index === 0 && <Link className="beat-link" href="/chat/elizabeth">Start chatting <Icon name="arrow" /></Link>}</li>
             ))}
           </ol>
         </div>
         <section id="library" className="library" aria-labelledby="library-heading">
-          <p className="eyebrow reveal">The library</p>
-          <h2 id="library-heading" className="reveal">Choose a world.</h2>
-          <div className="genres" role="group" aria-label="Choose a genre">
-            {genres.map((item) => (
-              <button type="button" key={item} aria-pressed={genre === item} onClick={() => { setGenre(item); setWorld(null); }}>{item}</button>
-            ))}
+          <div className="reading">
+            <div>
+              <h3>{started.length ? "Pick up where you left off" : "Happy reading"}</h3>
+              <p className="muted">{started.length ? "Your conversations are waiting." : "No stories started yet. Elizabeth has a ball to tell you about."}</p>
+            </div>
+            <ul>
+              {(started.length ? started : characters.slice(0, 1)).map((character) => {
+                const entry = progressByCharacter[character.id] ?? fresh;
+                const left = turnsLeft(entry);
+                return (
+                  <li key={character.id}>
+                    <Link href={"/chat/" + character.id}>
+                      <Portrait character={character} className="cameo-small" />
+                      <span><strong>{character.name}</strong><small>{left === 0 ? (entry.level === 1 ? "Read the page to continue" : "Conversation complete") : left + " messages left" + (entry.level === 2 ? " · page read" : "")}</small></span>
+                      <Icon name="arrow" />
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+          <div className="room">
+            <RoomArt />
+            <p className="room-eyebrow">The library</p>
+            <h2 id="library-heading">Which story will you step into?</h2>
+            <div className="shelf-scroll" tabIndex={0} role="region" aria-label="Bookshelf">
+              <ul className="shelf-row">
+                {shownBooks.map((book) => (
+                  <li key={book.id}>
+                    <button type="button" className={"cover cover-" + book.id} onClick={() => chooseBook(book.id)} aria-pressed={world === book.id} aria-label={"Enter " + book.title}>
+                      <strong>{book.title}</strong><CoverArt world={book.id} /><small>{book.author}</small>
+                    </button>
+                  </li>
+                ))}
+                {shownUpcoming.map((item) => {
+                  const look = upcoming.indexOf(item);
+                  return (
+                    <li key={item.title} tabIndex={0} className={"spine spine-" + (look % 7) + " tall-" + (look % 4)} title={item.title + " by " + item.author + " (coming soon)"}>
+                      <span className="volume">
+                        <span className="face-spine"><span>{item.title}</span></span>
+                        <span className="face-cover" aria-hidden="true" data-title={item.title} data-author={item.author} />
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+            <div className="genres" role="group" aria-label="Choose a genre">
+              {genres.map((item) => (
+                <button type="button" key={item} aria-pressed={genre === item} onClick={() => { setGenre(item); setWorld(null); }}>
+                  {item === "All" ? "Everything" : item}
+                  <sup aria-hidden="true">{[...books, ...upcoming].filter((entry) => item === "All" || entry.genres.includes(item)).length}</sup>
+                </button>
+              ))}
+            </div>
+            <p className="room-note">{shownBooks.length === 0 ? "Nothing to chat with in " + genre + " yet. These are coming soon." : "Pick a cover to meet its people. The spines are coming soon."}</p>
           </div>
           <div className="books">
-            {shownBooks.length === 0 && <p className="empty">Nothing to chat with in {genre} yet. Peek at what’s coming below.</p>}
             {shownBooks.map((book) => {
               const saved = preferences.savedBooks.includes(book.id);
               return (
-                <article key={book.id} className={"book-entry reveal" + (world === book.id ? " is-selected" : "")}>
-                  <button type="button" className={"book3d book3d-" + book.id} onClick={() => chooseBook(book.id)} aria-pressed={world === book.id} aria-label={"Enter " + book.title}>
-                    <span className="book3d-inner">
-                      <span className="book3d-front"><small>{book.author}</small><strong>{book.title}</strong><small>{book.year}</small></span>
-                      <span className="book3d-spine" /><span className="book3d-pages" />
-                    </span>
-                  </button>
+                <article key={book.id} className={"book-entry" + (world === book.id ? " is-selected" : "")}>
+                  <h3>{book.title}</h3>
                   <p className="tags">{book.genres.map((item) => <span key={item}>{item}</span>)}</p>
                   <p className="metadata">{book.mood}</p>
                   <p className="muted">{book.description}</p>
@@ -157,16 +257,6 @@ export function LibraryExperience() {
               );
             })}
           </div>
-          {shownUpcoming.length > 0 && (
-            <div className="soon">
-              <h3>Coming soon <span>{shownUpcoming.length}</span></h3>
-              <ul>
-                {shownUpcoming.map((item) => (
-                  <li key={item.title} onPointerMove={tilt} onPointerLeave={untilt}><small>{item.genres[0]}</small><strong>{item.title}</strong><small>{item.author}</small></li>
-                ))}
-              </ul>
-            </div>
-          )}
           <div id="cast" aria-live="polite">
             {world && (
               <div className="cast" key={world}>

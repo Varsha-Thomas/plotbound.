@@ -75,11 +75,43 @@ function Particles({ count, drift, color, size, seed, still, opacity = 1 }: {
 
 export type BookControls = { open: boolean; flips: number };
 
+type Cut = { points: [number, number][]; color: string; z?: number };
+
+/** A flat paper cut-out, drawn from its base line upwards. */
+function Paper({ points, color, z = 0 }: Cut) {
+  const shape = useMemo(() => new THREE.Shape(points.map(([x, y]) => new THREE.Vector2(x, y))), [points]);
+  return (
+    <mesh position={[0, 0, z]}>
+      <shapeGeometry args={[shape]} />
+      <meshBasicMaterial color={color} side={THREE.DoubleSide} toneMapped={false} />
+    </mesh>
+  );
+}
+
+const box = (x: number, y: number, width: number, height: number): [number, number][] =>
+  [[x, y], [x + width, y], [x + width, y + height], [x, y + height]];
+
+/** Left page: a columned country house. Right page: a gabled house on a hill, with a bare tree. */
+const HOUSE: Cut[] = [
+  { points: box(-0.66, 0, 1.32, 0.66), color: "#d9d2f7" },
+  { points: [[-0.74, 0.66], [0, 1.04], [0.74, 0.66]], color: "#ffffff", z: 0.004 },
+  ...[-0.55, -0.33, 0.25, 0.47].map((x) => ({ points: box(x, 0.04, 0.08, 0.6), color: "#ffffff", z: 0.008 })),
+  { points: [[-0.12, 0], [0.12, 0], [0.12, 0.34], [0, 0.46], [-0.12, 0.34]], color: "#6c5ce7", z: 0.012 },
+];
+const HEIGHTS: Cut[] = [
+  { points: [[-0.72, 0], [0.72, 0], [0.45, 0.22], [-0.3, 0.26]], color: "#aaa2d0", z: 0.012 },
+  { points: [[-0.3, 0.12], [-0.3, 0.72], [-0.13, 0.95], [0.04, 0.72], [0.04, 0.82], [0.3, 1.12], [0.52, 0.86], [0.52, 0.12]], color: "#3a3550" },
+  { points: box(0.4, 0.9, 0.08, 0.24), color: "#3a3550" },
+  ...([[-0.2, 0.42], [0.17, 0.6], [0.34, 0.36]] as const).map(([x, y]) => ({ points: box(x, y, 0.09, 0.14), color: "#f2c879", z: 0.008 })),
+  { points: [[-0.6, 0.14], [-0.54, 0.14], [-0.55, 0.45], [-0.4, 0.62], [-0.56, 0.52], [-0.56, 0.7], [-0.6, 0.55], [-0.74, 0.68], [-0.61, 0.46]], color: "#201d2b", z: 0.016 },
+];
+
 /** The reader can drag to turn it, tap to flip a page and close it. */
 function Tome({ still, controls }: { still: boolean; controls: BookControls }) {
   const group = useRef<THREE.Group>(null);
   const halves = useRef<(THREE.Group | null)[]>([]);
   const leaf = useRef<THREE.Group>(null);
+  const popups = useRef<(THREE.Group | null)[]>([]);
   const turn = useRef({ done: 0, progress: 1 });
   const drag = useRef({ x: 0, y: 0, spin: 0, tilt: 0, active: false });
   const narrow = useThree((state) => state.viewport.aspect < 0.95);
@@ -120,7 +152,11 @@ function Tome({ still, controls }: { still: boolean; controls: BookControls }) {
     const t = still ? 0 : clock.elapsedTime;
     group.current.position.y = 1.4 + Math.sin(t * 0.7) * 0.12;
     group.current.rotation.y = -0.5 + Math.sin(t * 0.25) * 0.15 + drag.current.spin;
-    group.current.rotation.x = 0.55 + drag.current.tilt;
+    // Open, the book leans back like it is on a table so the paper scenes stand up.
+    const lean = controls.open ? -1.12 : 0.55;
+    const base = still ? lean : THREE.MathUtils.damp(group.current.userData.lean ?? lean, lean, 4, delta);
+    group.current.userData.lean = base;
+    group.current.rotation.x = base + drag.current.tilt;
     // Closed: the two halves fold up like a real cover.
     halves.current.forEach((half, i) => {
       if (!half) return;
@@ -134,6 +170,14 @@ function Tome({ still, controls }: { still: boolean; controls: BookControls }) {
       leaf.current.visible = controls.open && turn.current.progress < 1;
       leaf.current.rotation.y = -0.22 - turn.current.progress * (Math.PI - 0.44);
     }
+    // The scenes fold flat while a page passes over, then stand up again one after the other.
+    popups.current.forEach((popup, i) => {
+      if (!popup) return;
+      const up = controls.open && turn.current.progress > 0.7;
+      const target = up ? Math.PI / 2 : 0;
+      popup.rotation.x = still ? (controls.open ? Math.PI / 2 : 0) : THREE.MathUtils.damp(popup.rotation.x, target, up ? 4 - i * 1.4 : 12, delta);
+      popup.visible = popup.rotation.x > 0.06;
+    });
   });
 
   return (
@@ -154,6 +198,11 @@ function Tome({ still, controls }: { still: boolean; controls: BookControls }) {
               <meshBasicMaterial color="#8b7cf6" />
             </mesh>
           ))}
+        </group>
+      ))}
+      {[HOUSE, HEIGHTS].map((cuts, index) => (
+        <group key={index} ref={(node) => { popups.current[index] = node; }} position={[index === 0 ? -0.9 : 0.9, -0.3, 0.14]} scale={1.2} visible={false}>
+          {cuts.map((cut, i) => <Paper key={i} {...cut} />)}
         </group>
       ))}
       <group ref={leaf} visible={false} position={[0, 0, 0.14]}>

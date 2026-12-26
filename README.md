@@ -1,95 +1,126 @@
-# Tamil OCR Benchmark
+<div align="center">
 
-A grapheme-aware benchmark for Tamil OCR: scripts that run and score seven OCR engines, tools that diagnose *what kind* of mistakes each engine makes, and a public leaderboard and dataset viewer built with Next.js.
+# 📖 Plotbound
 
-Tamil is written in aksharas, where a consonant, a vowel sign and a virama combine into one visible unit. A character-level error rate treats those pieces as separate characters, so it can over-count some errors and hide others. This project scores OCR at the level of whole grapheme clusters and breaks errors down by type, so two engines with the same error rate can be told apart.
+### Some stories are meant to be lived.
 
-**Live dashboard:** https://tamil-ocr-benchmark.vercel.app/
+**Talk to characters from classic novels. Read the real page to unlock more.**
 
-## What's inside
+![Next.js](https://img.shields.io/badge/Next.js-16-000000?logo=nextdotjs&logoColor=white)
+![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
+![TypeScript](https://img.shields.io/badge/TypeScript-6-3178C6?logo=typescript&logoColor=white)
+![three.js](https://img.shields.io/badge/three.js-3D-000000?logo=threedotjs&logoColor=white)
+![Sarvam AI](https://img.shields.io/badge/Sarvam_AI-105B_Chat-6c5ce7)
+![License](https://img.shields.io/badge/License-MIT-green)
 
-| Path | What it is |
+<img src="docs/screenshots/home.png" alt="Plotbound home page with a 3D book" width="760">
+
+</div>
+
+## 📑 Contents
+
+[The problem](#-the-problem) · [What it does](#-what-it-does) · [Sarvam](#-how-sarvam-powers-it) · [Architecture](#-architecture) · [Tech stack](#-tech-stack) · [Project structure](#-project-structure) · [Quick start](#-quick-start) · [Tests](#-tests) · [Limitations](#-limitations) · [License](#-license)
+
+## 📚 The problem
+
+Many people mean to read more but find a classic hard to start: old language, many names and no reason yet to care. Plotbound starts with a person instead of a page. Once you are curious about them, it hands you the moment in the book.
+
+## ✨ What it does
+
+Plotbound lets you get to know a classic's characters before you read the book. You ask them what you like, they answer as themselves, and when you want more, the novel is how you get it.
+
+**A conversation, not a summary.** Ask Elizabeth why first impressions fooled her, or push Heathcliff on what he is angry about. Characters respond to what you said, share how they feel and do not just quote the book back at you.
+
+**In the language you think in.** English, Tamil, Tanglish or Hindi, so old English is not the first wall you hit.
+
+**Reading moves the story forward.** When a conversation reaches its limit, you are handed a real passage from the novel. Read it and the character will talk about what comes later.
+
+**Curiosity without the ending given away.** Characters are instructed to speak only from the point in the story you have reached.
+
+The pilot covers *Pride and Prejudice* and *Wuthering Heights*, with four characters, to test one question: can a conversation make someone want to open the book?
+
+## 🧠 How Sarvam powers it
+
+Every reply comes from Sarvam's `sarvam-105b-conversations` model. For each message, the server combines the character's voice, the reader's chosen language and the point reached in the story, then adds the recent conversation. The character is therefore written by our instructions and spoken by Sarvam, and the API key never reaches the browser.
+
+<div align="center">
+<img src="docs/screenshots/chat.png" alt="Chat with a passage from the book" width="760">
+
+*Screenshots use a sample reply.*
+</div>
+
+## 🏗️ Architecture
+
+```mermaid
+flowchart LR
+  R[Reader] --> UI[Next.js chat UI]
+  UI -->|character, language, recent messages| API["/api/chat (server)"]
+  API --> L[Request limits]
+  L --> P[Persona and spoiler rules]
+  P --> S[Sarvam Chat Completions V2]
+  S -->|reply| UI
+  UI --- B[(Browser storage: shelf and reading progress)]
+```
+
+The API key stays on the server. Passages are stored word for word in the code and are never AI-generated.
+
+## 🛠️ Tech stack
+
+| Layer | Technology |
 |---|---|
-| `scripts/` | Python scripts: running the engines, cleaning their output, grapheme-level CER / WER / F1, akshara-level structural scores, and the error-diagnosis analyses |
-| `dashboard/` | A Next.js web app: leaderboard, charts, dataset viewer, head-to-head comparison, and a model-submission page with a downloadable CLI |
+| App | Next.js (App Router), React, TypeScript |
+| AI | Sarvam AI `sarvam-105b-conversations` |
+| 3D and motion | three.js, React Three Fiber, GSAP, CSS |
+| Testing | Node test runner, Playwright |
+| CI | GitHub Actions |
 
-## Engines
+## 🗂️ Project structure
 
-Seven OCR engines from three generations are compared:
-
-- **Classical:** Tesseract, EasyOCR
-- **Deep-learning / layout-based:** Surya, PaddleOCR-VL
-- **Vision-language models:** Chandra, Gemma, Gemini
-
-The dashboard also accepts community submissions through any HTTP(S) OCR API.
-
-## Data
-
-Evaluation uses five Tamil datasets: handwritten pages photographed for this project, synthetically rendered Tamil text, handwritten words, synthetically rendered words, and the IndicSTR12 scene-text set. The public dashboard includes a 30-image sample with ground truth and all engines' predictions.
-
-The full datasets are **not** in this repository. Several come from IIIT-ILOCR and IndicSTR12, which have their own licences, so obtain them from their original sources and place them under `data/`.
-
-## Metrics
-
-All scoring is done on Unicode grapheme clusters, so a vowel sign or virama stays attached to its base letter.
-
-- **CER / WER**, aggregated by median so one garbage output cannot dominate a model's score.
-- **Reorder / misread F1**: every substitution is classed as a *reorder* (right base letter, wrong vowel sign) or a *misread* (anything else).
-- **Catastrophic-output detection**: flags looping, repeated or runaway text independently of the raw error rate.
-- **ASIS** (Akshara Structural Integrity Score): the share of reference aksharas read completely intact.
-- **DAEP** (Decomposed Akshara Error Profile): each non-intact akshara is assigned to one of *base*, *matra*, *attach* or *compound*.
-
-### Error diagnosis
-
-Beyond a single error rate, each substitution can be diagnosed on three layers: the **script** of the replacement (Tamil, Latin, another Indic script, a symbol), the **edit type** within Tamil letters, and the **validity** of the resulting word against a Tamil lexicon. The scripts also cover bootstrap confidence intervals, sensitivity and fairness checks (for example, how empty outputs affect rankings), inter-rater agreement with Cohen's kappa, and a small post-correction demonstration.
-
-## The dashboard
-
-The deployed dashboard is at https://tamil-ocr-benchmark.vercel.app/. Features of the web app in `dashboard/`:
-
-- **Leaderboard** with CER and WER charts, an error-category heatmap and per-image variance plots
-- **How It Works** page with the metric definitions and a worked example
-- **Dataset viewer** showing each sample image with ground truth and every engine's output
-- **Head-to-head** comparison of two to four engines
-- **Submit a Model**: point it at your own OCR API and it is scored live on the public set
-- **Downloadable CLI** to test a local model with the exact same scoring
-
-See [`dashboard/README.md`](dashboard/README.md) for details, deployment on Vercel and the security notes.
-
-## Getting started
-
-### Scripts
-
-```
-pip install -r requirements.txt
+```text
+frontend/
+  src/app/               pages, styles, chat API route
+  src/features/library/  books, characters, shelf
+  src/features/chat/     personas, Sarvam adapter, limits, progress
+  src/features/world/    3D scenes and passage book
+  tests/                 unit and browser tests
+docs/                    roadmap and screenshots
 ```
 
-Run scripts from the project root. API keys are read from environment variables, never from the code:
+## 🚀 Quick start
 
-| Variable | Used by |
-|---|---|
-| Gemini key (read by `genai.Client()`) | Gemini and Gemma scripts |
-| `DATALAB_API_KEY` | Chandra scripts |
-| `SARVAM_API_KEY` | Sarvam scripts |
+You need Node.js 24 and a key from the [Sarvam dashboard](https://dashboard.sarvam.ai/).
 
-Tesseract must be installed separately for the Tesseract scripts. Never commit keys or `.env` files.
-
-### Dashboard
-
-```
-cd dashboard
-npm install
-npm run dev
+```sh
+git clone https://github.com/Varsha-Thomas/plotbound..git plotbound
+cd plotbound/frontend
+npm ci
+cp .env.example .env.local     # Windows: copy .env.example .env.local
 ```
 
-Open http://localhost:3000. To save submissions to the shared leaderboard, set `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` in a local `.env.local` file. To password-protect the "How It Works" page, set `ABOUT_PAGE_PASSWORD`.
+Add your key to `.env.local` after `SARVAM_API_KEY=`, then run `npm run dev` and open http://localhost:3000. Never commit `.env.local`.
 
-## Notes
+`SARVAM_DAILY_LIMIT` (optional) sets the most chat requests per day; the default is 150.
 
-- The 191,307-word Tamil lexicon used for word validity was built from 275 freely licensed Tamil e-books. It is embedded in `scripts/run_crutch_v10.py`; if you reuse it, follow the licences of the original sources.
-- Results from hosted models (Gemini, Gemma, Chandra) are a dated snapshot from 2026 and may change as the models are updated.
-- Script file names such as `run_*_v2` and `compute_crutch_ratio_v*` are kept as they were during development, so you can follow how the method evolved.
+## 🧪 Tests
 
-## Licence
+```sh
+npm run lint
+npm run typecheck
+npm test
+npm run build
+npx playwright install chromium
+npm run test:e2e
+```
 
-MIT. See [`LICENSE`](LICENSE).
+The tests mock Sarvam, so they cost nothing and do not prove the live connection works.
+
+## ⚠️ Limitations
+
+- A hackathon prototype with no accounts. The rate limit is in memory, for one server.
+- Prompts limit spoilers but cannot guarantee it, and AI dialogue can be wrong.
+- Reading progress is stored in the browser and works on trust.
+- Voice is not built yet; see the [roadmap](docs/ROADMAP.md).
+
+## 📄 License
+
+Code: [MIT](LICENSE). The quoted novels are in the public domain; see [Project Gutenberg](https://www.gutenberg.org/).
