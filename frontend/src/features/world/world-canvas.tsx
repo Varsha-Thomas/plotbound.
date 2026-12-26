@@ -1,8 +1,10 @@
 "use client";
 
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { useEffect, useMemo, useRef } from "react";
+import { Component, Suspense, useEffect, useMemo, useRef, type ReactNode, type RefObject } from "react";
 import * as THREE from "three";
+import { Flipbook } from "./flipbook";
+import { useDragSpin, type Drag } from "./use-drag-spin";
 
 export type Scene = "intro" | "pride" | "wuthering";
 
@@ -107,43 +109,14 @@ const HEIGHTS: Cut[] = [
 ];
 
 /** The reader can drag to turn it, tap to flip a page and close it. */
-function Tome({ still, controls }: { still: boolean; controls: BookControls }) {
+function Tome({ still, controls, drag }: { still: boolean; controls: BookControls; drag: RefObject<Drag> }) {
   const group = useRef<THREE.Group>(null);
   const halves = useRef<(THREE.Group | null)[]>([]);
   const leaf = useRef<THREE.Group>(null);
   const popups = useRef<(THREE.Group | null)[]>([]);
   const turn = useRef({ done: 0, progress: 1 });
-  const drag = useRef({ x: 0, y: 0, spin: 0, tilt: 0, active: false });
   const narrow = useThree((state) => state.viewport.aspect < 0.95);
   const invalidate = useThree((state) => state.invalidate);
-  const element = useThree((state) => state.gl.domElement);
-
-  useEffect(() => {
-    const down = (event: PointerEvent) => {
-      Object.assign(drag.current, { x: event.clientX, y: event.clientY, active: true });
-      element.setPointerCapture(event.pointerId);
-    };
-    const move = (event: PointerEvent) => {
-      const d = drag.current;
-      if (!d.active) return;
-      d.spin += (event.clientX - d.x) * 0.01;
-      d.tilt = THREE.MathUtils.clamp(d.tilt + (event.clientY - d.y) * 0.006, -0.8, 0.8);
-      d.x = event.clientX;
-      d.y = event.clientY;
-      invalidate();
-    };
-    const up = () => { drag.current.active = false; };
-    element.addEventListener("pointerdown", down);
-    element.addEventListener("pointermove", move);
-    element.addEventListener("pointerup", up);
-    element.addEventListener("pointercancel", up);
-    return () => {
-      element.removeEventListener("pointerdown", down);
-      element.removeEventListener("pointermove", move);
-      element.removeEventListener("pointerup", up);
-      element.removeEventListener("pointercancel", up);
-    };
-  }, [element, invalidate]);
 
   useEffect(() => { invalidate(); }, [controls, invalidate]);
 
@@ -213,6 +186,25 @@ function Tome({ still, controls }: { still: boolean; controls: BookControls }) {
       </group>
     </group>
   );
+}
+
+/** Holds the drag state so it carries over between the closed book and the open flip book. */
+function Hero({ still, controls }: { still: boolean; controls: BookControls }) {
+  const drag = useDragSpin();
+  const tome = <Tome still={still} controls={controls} drag={drag} />;
+  if (!controls.open) return tome;
+  // The drawn book stands in while the model loads, or if it cannot be loaded.
+  return (
+    <ModelFallback fallback={tome}>
+      <Suspense fallback={tome}><Flipbook still={still} flips={controls.flips} drag={drag} /></Suspense>
+    </ModelFallback>
+  );
+}
+
+class ModelFallback extends Component<{ fallback: ReactNode; children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() { return { failed: true }; }
+  render() { return this.state.failed ? this.props.fallback : this.props.children; }
 }
 
 function Column({ x, z }: { x: number; z: number }) {
@@ -344,7 +336,7 @@ export default function WorldCanvas({ scene, fov, progress, still, paused, contr
       <Rig progress={progress} still={still} />
       {scene === "intro" && (
         <>
-          <Tome still={still} controls={controls} />
+          <Hero still={still} controls={controls} />
           <Particles count={34} drift="float" color="#ff7a59" size={[0.2, 0.28]} seed={21} still={still} opacity={0.6} />
           <Particles count={220} drift="float" color="#6c5ce7" size={[0.05, 0.05]} seed={5} still={still} opacity={0.6} />
         </>
