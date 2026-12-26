@@ -6,6 +6,8 @@
 
 **Talk to characters from classic novels. Read the real page to unlock more.**
 
+### 🔗 [Try it live](https://plotbound-teal.vercel.app)
+
 ![Next.js](https://img.shields.io/badge/Next.js-16-000000?logo=nextdotjs&logoColor=white)
 ![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
 ![TypeScript](https://img.shields.io/badge/TypeScript-6-3178C6?logo=typescript&logoColor=white)
@@ -41,7 +43,7 @@ The pilot covers *Pride and Prejudice* and *Wuthering Heights*, with four charac
 
 ## ⏱️ Try it in 60 seconds
 
-After the [quick start](#-quick-start), open http://localhost:3000/chat/heathcliff:
+Open https://plotbound-teal.vercel.app/chat/heathcliff:
 
 1. Ask `Why are you so angry, Heathcliff?`
 2. Keep chatting until he hands you a page from the novel, then read it.
