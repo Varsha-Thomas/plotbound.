@@ -9,7 +9,7 @@ import { Dialog } from "@/components/dialog";
 import { Backdrop, useReducedMotion } from "@/features/world/backdrop";
 import { Portrait } from "@/features/world/portrait";
 import { tilt, untilt } from "@/components/tilt";
-import { bookOf, books, castOf, characters, type Character, type World } from "./catalog";
+import { bookOf, books, castOf, characters, genres, upcoming, type Character, type Genre, type World } from "./catalog";
 import { defaultPreferences, parsePreferences, selectCharacter, SHELF_KEY, toggleBook, type Preferences } from "./preferences";
 
 type Overlay = { type: "character"; character: Character } | { type: "shelf" } | null;
@@ -25,6 +25,8 @@ export function LibraryExperience() {
   const [ready, setReady] = useState(false);
   const [overlay, setOverlay] = useState<Overlay>(null);
   const [world, setWorld] = useState<World | null>(null);
+  const [genre, setGenre] = useState<Genre>("All");
+  const [tome, setTome] = useState({ open: true, flips: 0 });
   const root = useRef<HTMLDivElement>(null);
   const progress = useRef(0);
   const still = useReducedMotion();
@@ -67,7 +69,11 @@ export function LibraryExperience() {
   }, []);
 
   // Characters appear after a book is chosen, which changes the page height.
-  useEffect(() => { ScrollTrigger.refresh(); }, [world]);
+  useEffect(() => { ScrollTrigger.refresh(); }, [world, genre]);
+
+  const matches = (item: { genres: readonly string[] }) => genre === "All" || item.genres.includes(genre);
+  const shownBooks = books.filter(matches);
+  const shownUpcoming = upcoming.filter(matches);
 
   function chooseBook(id: World) {
     setWorld(id);
@@ -103,7 +109,15 @@ export function LibraryExperience() {
             <p className="hero-description">Meet the people inside the classics. Question them, disagree with them, then read the moment for yourself.</p>
             <a href="#library" className="button primary">Enter the library <Icon name="arrow" /></a>
             </div>
-            <div className="hero-stage"><Backdrop world="intro" progress={progress} /><span className="float-chip one">“i dare you to ask.” — Heathcliff</span><span className="float-chip two">no homework vibes</span></div>
+            <div className="hero-stage">
+              <Backdrop world="intro" progress={progress} controls={tome} />
+              <span className="stage-hint">drag to spin the book</span>
+              <span className="float-chip two">no homework vibes</span>
+              <div className="stage-controls">
+                <button type="button" disabled={!tome.open} onClick={() => setTome((value) => ({ ...value, flips: value.flips + 1 }))}>Turn the page</button>
+                <button type="button" aria-pressed={!tome.open} onClick={() => setTome((value) => ({ ...value, open: !value.open }))}>{tome.open ? "Close the cover" : "Open the cover"}</button>
+              </div>
+            </div>
           </section>
           <ol className="beats">
             {beats.map(([title, text], index) => (
@@ -114,8 +128,14 @@ export function LibraryExperience() {
         <section id="library" className="library" aria-labelledby="library-heading">
           <p className="eyebrow reveal">The library</p>
           <h2 id="library-heading" className="reveal">Choose a world.</h2>
+          <div className="genres" role="group" aria-label="Choose a genre">
+            {genres.map((item) => (
+              <button type="button" key={item} aria-pressed={genre === item} onClick={() => { setGenre(item); setWorld(null); }}>{item}</button>
+            ))}
+          </div>
           <div className="books">
-            {books.map((book) => {
+            {shownBooks.length === 0 && <p className="empty">Nothing to chat with in {genre} yet. Peek at what’s coming below.</p>}
+            {shownBooks.map((book) => {
               const saved = preferences.savedBooks.includes(book.id);
               return (
                 <article key={book.id} className={"book-entry reveal" + (world === book.id ? " is-selected" : "")}>
@@ -125,6 +145,7 @@ export function LibraryExperience() {
                       <span className="book3d-spine" /><span className="book3d-pages" />
                     </span>
                   </button>
+                  <p className="tags">{book.genres.map((item) => <span key={item}>{item}</span>)}</p>
                   <p className="metadata">{book.mood}</p>
                   <p className="muted">{book.description}</p>
                   <p className="metadata">Practise: {book.skill}</p>
@@ -136,6 +157,16 @@ export function LibraryExperience() {
               );
             })}
           </div>
+          {shownUpcoming.length > 0 && (
+            <div className="soon">
+              <h3>Coming soon <span>{shownUpcoming.length}</span></h3>
+              <ul>
+                {shownUpcoming.map((item) => (
+                  <li key={item.title} onPointerMove={tilt} onPointerLeave={untilt}><small>{item.genres[0]}</small><strong>{item.title}</strong><small>{item.author}</small></li>
+                ))}
+              </ul>
+            </div>
+          )}
           <div id="cast" aria-live="polite">
             {world && (
               <div className="cast" key={world}>
@@ -156,7 +187,7 @@ export function LibraryExperience() {
           </div>
         </section>
       </main>
-      <footer className="footer"><span>Plotbound · Version 0.3.0</span><span>Classic texts via Project Gutenberg</span><a href="#main-content">Back to top ↑</a></footer>
+      <footer className="footer"><span>Plotbound · Version 1.0.0</span><span>Classic texts via Project Gutenberg</span><a href="#main-content">Back to top ↑</a></footer>
       {overlay?.type === "character" && (
         <Dialog title={overlay.character.name} onClose={() => setOverlay(null)}>
           <div className="profile-content">

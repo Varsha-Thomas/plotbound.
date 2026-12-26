@@ -1,55 +1,46 @@
 # Plotbound
 
-A character-first literary experience that encourages readers to explore books through multilingual conversations with fictional characters.
+**Some stories are meant to be lived.** Talk to characters from classic novels, then read the real page to unlock more of the conversation.
 
-## v0.3.0 — Two worlds, four characters
+![Home page](docs/screenshots/home.png)
+![Chat with a passage from the book](docs/screenshots/chat.png)
 
-- *Pride and Prejudice* (Elizabeth Bennet, Mr. Darcy) and *Wuthering Heights* (Catherine Earnshaw, Heathcliff).
-- Light, rounded design with tilting cards, one-tap replies and a "who is who" panel; scroll-driven camera, 3D book covers and a procedural 3D world for each novel (no downloaded models).
-- Chat through the server-side Sarvam Chat Completions V2 adapter, in English, Tamil, Tanglish or Hindi.
-- Switch between the two characters of a book without a page reload; each keeps its own conversation until you leave the chat.
-- After your first reply the character offers a page: a short passage stored word for word (never AI-generated), with a link to the full novel.
-- Books and a chosen character are saved on a browser-local shelf.
-- Reduced-motion preference stops the animation; a gradient shows where WebGL is unavailable.
-- Voice, reasoning challenges and stronger spoiler filtering are not built yet.
+*Screenshots use a sample reply.*
 
-## Local setup
+## Features
 
-Use Node.js 24 (the version used in CI). From the repository root:
+- *Pride and Prejudice* (Elizabeth Bennet, Mr. Darcy) and *Wuthering Heights* (Catherine Earnshaw, Heathcliff). 15 more titles are listed as "coming soon".
+- Chat in English, Tamil, Tanglish or Hindi, powered by Sarvam AI (`sarvam-105b-conversations`).
+- Read-to-unlock: 4 messages, then a marked page opens 8 more and a later part of the story.
+- Genre filter, a shelf saved in your browser, a 3D book you can spin and a 3D setting for each novel.
+- Spoiler limits set by prompt, and caps on requests to protect API credits.
+
+## Tech stack
+
+Next.js, React, TypeScript, three.js with React Three Fiber, GSAP, Node test runner and Playwright.
+
+## Run it
+
+You need Node.js 24 and a key from the [Sarvam dashboard](https://dashboard.sarvam.ai/).
 
 ```sh
-cd frontend
+git clone https://github.com/Varsha-Thomas/plotbound..git plotbound
+cd plotbound/frontend
 npm ci
+cp .env.example .env.local     # Windows: copy .env.example .env.local
 ```
 
-Create `frontend/.env.local` using `.env.example`. Put your real subscription key from the [Sarvam dashboard](https://dashboard.sarvam.ai/) into the file:
-
-```dotenv
-SARVAM_API_KEY=replace_with_your_own_key
-```
-
-Never commit the actual key. The server alone reads it. Restart the development server after changing the environment file.
+Add your key to `.env.local` after `SARVAM_API_KEY=`, then:
 
 ```sh
 npm run dev
 ```
 
-Open http://localhost:3000, choose a character, select **Start conversation**, and send a message. Select Tamil, Tanglish or Hindi to try a different language.
+Open http://localhost:3000, pick a book and a character, and send a message. Never commit `.env.local`.
 
-### Live API check
+`SARVAM_DAILY_LIMIT` (optional) sets the most chat requests per day; the default is 150.
 
-After the server is running, send a request using PowerShell:
-
-```powershell
-$body = @{ characterId = "elizabeth"; language = "en"; messages = @(@{role = "user"; content = "What did you think of the ball?"}) } | ConvertTo-Json -Depth 5
-Invoke-RestMethod -Uri "http://localhost:3000/api/chat" -Method Post -ContentType "application/json" -Body $body
-```
-
-A successful call returns a non-empty reply with `provider: "Sarvam AI"`. No mock fallback is used in the app. If a missing-key or invalid-key error appears, check your configuration and restart.
-
-The model is `sarvam-105b-conversations` on [Sarvam Chat Completions V2](https://docs.sarvam.ai/api-reference/chat/chat-completions-v2). The provider uses `api-subscription-key` authentication. Requests are bounded to a short conversation window and the API key is never sent to browser code.
-
-### Quality checks
+## Test it
 
 ```sh
 npm run lint
@@ -60,22 +51,24 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
-Unit tests inject a mocked HTTP response into the server adapter; browser tests mock the local API so CI does not incur usage fees. They do not establish live Sarvam connectivity. The live API check above is required before claiming that the hackathon Started stage works.
-
-This release requires a Node.js server (not a static host). To run the production build, use `npm run build` then `npm start`.
+The tests mock Sarvam, so they cost nothing and do not prove the live connection works.
 
 ## Structure
 
-- `frontend/src/app`: routes, global design system and server API
-- `frontend/src/components`: reusable UI
-- `frontend/src/features/library`: catalog, preferences and discovery
-- `frontend/src/features/chat`: contracts, personas, provider adapter, handler, conversation UI
-- `frontend/src/features/world`: 3D scenes, portraits and the passage book
-- `frontend/tests`: functional and browser tests
-- `docs/`: roadmap
+- `frontend/src/app`: pages, styles and the chat API route
+- `frontend/src/features/library`: books, characters and shelf
+- `frontend/src/features/chat`: personas, Sarvam adapter, limits and reading progress
+- `frontend/src/features/world`: 3D scenes and the passage book
+- `frontend/tests`: unit and browser tests
+- `docs`: [roadmap](docs/ROADMAP.md) and screenshots
 
-## Prototype constraints
+## Limitations
 
-This is a local hackathon prototype. The chat endpoint does not yet have authentication or distributed rate limiting; do not deploy it publicly with a real key until abuse controls and provider spending limits are in place. Prompts limit spoilers but cannot guarantee that a model will never reveal one. Conversation state is held in the current page, not a database; leaving or reloading the chat clears it. Passage punctuation can differ between editions. Do not paste sensitive personal data into the chat.
+- A hackathon prototype: no accounts or authentication. The rate limit is in memory and for one server, so don't deploy publicly without provider spending limits.
+- Prompts limit spoilers but cannot guarantee it. AI dialogue can be wrong.
+- Reading progress is stored in the browser and works on trust.
+- Voice is not built yet.
 
-See [the roadmap](docs/ROADMAP.md).
+## Licence
+
+The code is under the [MIT licence](LICENSE). The novels quoted are in the public domain; see [Project Gutenberg](https://www.gutenberg.org/).
