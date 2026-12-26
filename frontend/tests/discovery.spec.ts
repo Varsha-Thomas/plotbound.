@@ -25,3 +25,17 @@ test("page fits the viewport and saving is reversible", async ({ page }) => {
   await saved.click();
   await expect(page.getByRole("button", { name: "Save Pride and Prejudice" })).toHaveAttribute("aria-pressed", "false");
 });
+
+test("genre filter narrows the shelf", async ({ page }) => {
+  await page.goto("/");
+  const mystery = page.getByRole("button", { name: "Mystery", exact: true });
+  // Retry until the page is interactive; an earlier click does nothing.
+  await expect(async () => {
+    await mystery.click();
+    await expect(mystery).toHaveAttribute("aria-pressed", "true", { timeout: 500 });
+  }).toPass();
+  await expect(page.getByText("The Adventures of Sherlock Holmes")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Enter Pride and Prejudice" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Gothic", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Enter Wuthering Heights" })).toBeVisible();
+});

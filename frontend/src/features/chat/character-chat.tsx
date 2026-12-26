@@ -7,6 +7,7 @@ import { bookOf, castOf, characters, type Character } from "@/features/library/c
 import { OpenBook } from "@/features/world/open-book";
 import { Portrait } from "@/features/world/portrait";
 import { Backdrop } from "@/features/world/backdrop";
+import { fresh, parseProgress, PROGRESS_KEY, turnsLeft, type Progress } from "./progress";
 import { languages, MAX_HISTORY, MAX_MESSAGE_LENGTH, type ChatMessage, type Language } from "./contracts";
 
 type Histories = Record<string, ChatMessage[]>;
@@ -32,6 +33,8 @@ export function CharacterChat({ character: initial }: { character: Character }) 
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const wide = useSyncExternalStore(watchWidth, () => window.matchMedia(WIDE).matches, () => true);
+  const [progress, setProgress] = useState<Progress>({});
+  const [loaded, setLoaded] = useState(false);
   const thread = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
 
@@ -39,6 +42,25 @@ export function CharacterChat({ character: initial }: { character: Character }) 
   const book = bookOf(character.bookId);
   const messages = histories[activeId] ?? [];
   const firstName = character.name.replace("Mr. ", "").split(" ")[0];
+
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => {
+      try { setProgress(parseProgress(localStorage.getItem(PROGRESS_KEY))); }
+      catch { /* Works without storage; progress then lasts until reload. */ }
+      setLoaded(true);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, []);
+
+  useEffect(() => {
+    if (!loaded) return;
+    try { localStorage.setItem(PROGRESS_KEY, JSON.stringify(progress)); }
+    catch { /* Storage may be disabled. */ }
+  }, [progress, loaded]);
+
+  const entry = progress[activeId] ?? fresh;
+  const left = turnsLeft(entry);
+  const locked = left === 0;
 
   useEffect(() => {
     if (thread.current) thread.current.scrollTop = thread.current.scrollHeight;
@@ -59,8 +81,9 @@ export function CharacterChat({ character: initial }: { character: Character }) 
 
   async function send(text: string) {
     const content = text.trim();
-    if (!content || pending) return;
+    if (!content || pending || !loaded || locked) return;
     const id = activeId;
+    const level = entry.level;
     const previous = messages;
     const next: ChatMessage[] = [...previous, { role: "user", content }];
     setHistories((all) => ({ ...all, [id]: next }));
@@ -71,13 +94,17 @@ export function CharacterChat({ character: initial }: { character: Character }) 
       const response = await fetch("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ characterId: id, language, messages: next.slice(-MAX_HISTORY) }),
+        body: JSON.stringify({ characterId: id, language, messages: next.slice(-MAX_HISTORY), level }),
       });
       const data = await response.json();
       if (!response.ok || typeof data.reply !== "string") {
         throw new Error(typeof data.error === "string" ? data.error : "Conversation failed. Please try again.");
       }
       setHistories((all) => ({ ...all, [id]: [...next, { role: "assistant", content: data.reply }] }));
+      setProgress((all) => {
+        const current = all[id] ?? fresh;
+        return { ...all, [id]: { ...current, used: current.used + 1 } };
+      });
     } catch (failure) {
       setHistories((all) => ({ ...all, [id]: previous }));
       setDraft(content);
@@ -139,20 +166,27 @@ export function CharacterChat({ character: initial }: { character: Character }) 
                 <p>{message.content}</p>
               </div>
             ))}
-            {/* The page is offered once the reader has had a first answer. */}
+            {/* The page is offered after a first answer, and stays available once messages run out. */}
             {castOf(book.id).map((item) => (
-              <div key={item.id} hidden={item.id !== activeId || (histories[item.id]?.length ?? 0) < 2}>
-                <OpenBook book={book} passage={item.passage} speaker={item.name} />
+              <div key={item.id} hidden={item.id !== activeId || ((histories[item.id]?.length ?? 0) < 2 && !locked && entry.level === 1)}>
+                <OpenBook book={book} passage={item.passage} speaker={item.name} read={progress[item.id]?.level === 2} onRead={() => setProgress((all) => ({ ...all, [item.id]: { level: 2, used: 0 } }))} />
               </div>
             ))}
             {pending && <div className="chat-message assistant pending" role="status">{firstName} is typing<i /><i /><i /></div>}
-            {!pending && messages.at(-1)?.role === "assistant" && (
+            {!pending && !locked && messages.at(-1)?.role === "assistant" && (
               <div className="chat-prompts" aria-label="Quick replies">
                 {quickReplies.map(([label, text]) => <button type="button" className="chat-suggestion" key={label} onClick={() => void send(text)}>{label}</button>)}
               </div>
             )}
+            {locked && (
+              <p className="gate" role="status">
+                {entry.level === 1
+                  ? `${firstName} has more to tell. Read the marked page to carry on.`
+                  : `That’s all from ${firstName} for now. The rest of the story is in the novel.`}
+              </p>
+            )}
             {error && <p className="chat-error" role="alert">{error}</p>}
-            {messages.length === 0 && !pending && (
+            {messages.length === 0 && !pending && !locked && (
               <div className="chat-prompts">
                 {character.prompts.map((prompt) => (
                   <button type="button" className="chat-suggestion" key={prompt} onClick={() => { setDraft(prompt); input.current?.focus(); }}>{prompt}</button>
@@ -161,10 +195,11 @@ export function CharacterChat({ character: initial }: { character: Character }) 
             )}
           </div>
           <div className="chat-footer">
+            <p className="turns">{left} {left === 1 ? "message" : "messages"} left{entry.level === 1 ? " before the next page" : ""}</p>
             <form className="chat-form" onSubmit={submit}>
-              <input ref={input} aria-label="Message" placeholder={"Ask " + firstName + "…"} value={draft} onChange={(event) => setDraft(event.target.value)} maxLength={MAX_MESSAGE_LENGTH} disabled={pending} />
+              <input ref={input} aria-label="Message" placeholder={"Ask " + firstName + "…"} value={draft} onChange={(event) => setDraft(event.target.value)} maxLength={MAX_MESSAGE_LENGTH} disabled={pending || locked} />
               <button type="button" className="mic" disabled aria-label="Voice is coming soon" title="Voice is coming soon"><Icon name="mic"/></button>
-              <button className="button primary" type="submit" disabled={pending || !draft.trim()} aria-label="Send message"><Icon name="arrow"/></button>
+              <button className="button primary" type="submit" disabled={pending || locked || !draft.trim()} aria-label="Send message"><Icon name="arrow"/></button>
             </form>
             <p className="chat-disclosure">AI-generated dialogue may be inaccurate. Messages are sent to Sarvam; avoid sensitive information.</p>
           </div>

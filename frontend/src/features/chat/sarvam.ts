@@ -29,8 +29,8 @@ export async function requestSarvamReply(
       body: JSON.stringify({
         model: SARVAM_MODEL,
         messages: [{ role: "system", content: createPersonaPrompt(request) }, ...request.messages],
-        temperature: 0.6,
-        max_tokens: 320,
+        temperature: 0.8,
+        max_tokens: 200,
         stream: false,
       }),
       signal: AbortSignal.timeout(30_000),

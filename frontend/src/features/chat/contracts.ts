@@ -13,10 +13,14 @@ export type ChatRequest = {
   characterId: string;
   language: Language;
   messages: ChatMessage[];
+  level: Level;
 };
 
 export const MAX_MESSAGE_LENGTH = 1_000;
-export const MAX_HISTORY = 13;
+export const MAX_HISTORY = 9;
+/** Messages a reader may send each character before and after reading the page. */
+export const TURNS = { 1: 4, 2: 8 } as const;
+export type Level = keyof typeof TURNS;
 
 export function parseChatRequest(value: unknown): ChatRequest | null {
   if (!value || typeof value !== "object") return null;
@@ -35,5 +39,5 @@ export function parseChatRequest(value: unknown): ChatRequest | null {
     messages.push({ role: expectedRole, content: content.trim() });
   }
   if (messages.at(-1)?.role !== "user") return null;
-  return { characterId: character.id, language: language.id, messages };
+  return { characterId: character.id, language: language.id, messages, level: input.level === 2 ? 2 : 1 };
 }

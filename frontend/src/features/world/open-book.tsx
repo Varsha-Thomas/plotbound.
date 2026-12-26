@@ -3,7 +3,7 @@
 import { useState } from "react";
 import type { Book, Passage } from "@/features/library/catalog";
 
-export function OpenBook({ book, passage, speaker }: { book: Book; passage: Passage; speaker: string }) {
+export function OpenBook({ book, passage, speaker, read, onRead }: { book: Book; passage: Passage; speaker: string; read: boolean; onRead: () => void }) {
   const [open, setOpen] = useState(false);
   return (
     <figure className={"folio" + (open ? " is-open" : "")}>
@@ -13,6 +13,9 @@ export function OpenBook({ book, passage, speaker }: { book: Book; passage: Pass
           <p className="folio-chapter">{passage.chapter}</p>
           {passage.lines.map((line) => <blockquote key={line}>{line}</blockquote>)}
           <p className="folio-question">{passage.question}</p>
+          {read
+            ? <p className="turns">Page read. New conversations are open.</p>
+            : <button type="button" className="button primary full-width unlock" onClick={onRead}>I’ve read it — tell me more</button>}
         </div>
         <button type="button" className="folio-cover" onClick={() => setOpen(true)} tabIndex={open ? -1 : 0} aria-hidden={open}>
           <span>{book.title}</span>

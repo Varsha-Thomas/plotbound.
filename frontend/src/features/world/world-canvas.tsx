@@ -1,7 +1,7 @@
 "use client";
 
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 
 export type Scene = "intro" | "pride" | "wuthering";
@@ -73,29 +73,81 @@ function Particles({ count, drift, color, size, seed, still, opacity = 1 }: {
   );
 }
 
-function Tome({ still }: { still: boolean }) {
+export type BookControls = { open: boolean; flips: number };
+
+/** The reader can drag to turn it, tap to flip a page and close it. */
+function Tome({ still, controls }: { still: boolean; controls: BookControls }) {
   const group = useRef<THREE.Group>(null);
+  const halves = useRef<(THREE.Group | null)[]>([]);
+  const leaf = useRef<THREE.Group>(null);
+  const turn = useRef({ done: 0, progress: 1 });
+  const drag = useRef({ x: 0, y: 0, spin: 0, tilt: 0, active: false });
   const narrow = useThree((state) => state.viewport.aspect < 0.95);
-  useFrame(({ clock }) => {
-    if (!group.current || still) return;
-    const t = clock.elapsedTime;
+  const invalidate = useThree((state) => state.invalidate);
+  const element = useThree((state) => state.gl.domElement);
+
+  useEffect(() => {
+    const down = (event: PointerEvent) => {
+      Object.assign(drag.current, { x: event.clientX, y: event.clientY, active: true });
+      element.setPointerCapture(event.pointerId);
+    };
+    const move = (event: PointerEvent) => {
+      const d = drag.current;
+      if (!d.active) return;
+      d.spin += (event.clientX - d.x) * 0.01;
+      d.tilt = THREE.MathUtils.clamp(d.tilt + (event.clientY - d.y) * 0.006, -0.8, 0.8);
+      d.x = event.clientX;
+      d.y = event.clientY;
+      invalidate();
+    };
+    const up = () => { drag.current.active = false; };
+    element.addEventListener("pointerdown", down);
+    element.addEventListener("pointermove", move);
+    element.addEventListener("pointerup", up);
+    element.addEventListener("pointercancel", up);
+    return () => {
+      element.removeEventListener("pointerdown", down);
+      element.removeEventListener("pointermove", move);
+      element.removeEventListener("pointerup", up);
+      element.removeEventListener("pointercancel", up);
+    };
+  }, [element, invalidate]);
+
+  useEffect(() => { invalidate(); }, [controls, invalidate]);
+
+  useFrame(({ clock }, delta) => {
+    if (!group.current) return;
+    const t = still ? 0 : clock.elapsedTime;
     group.current.position.y = 1.4 + Math.sin(t * 0.7) * 0.12;
-    group.current.rotation.y = -0.5 + Math.sin(t * 0.25) * 0.25;
+    group.current.rotation.y = -0.5 + Math.sin(t * 0.25) * 0.15 + drag.current.spin;
+    group.current.rotation.x = 0.55 + drag.current.tilt;
+    // Closed: the two halves fold up like a real cover.
+    halves.current.forEach((half, i) => {
+      if (!half) return;
+      const side = i === 0 ? -1 : 1;
+      const target = controls.open ? -side * 0.22 : -side * 1.5;
+      half.rotation.y = still ? target : THREE.MathUtils.damp(half.rotation.y, target, 6, delta);
+    });
+    if (turn.current.done !== controls.flips) turn.current = { done: controls.flips, progress: still ? 1 : 0 };
+    turn.current.progress = Math.min(1, turn.current.progress + delta * 1.6);
+    if (leaf.current) {
+      leaf.current.visible = controls.open && turn.current.progress < 1;
+      leaf.current.rotation.y = -0.22 - turn.current.progress * (Math.PI - 0.44);
+    }
   });
+
   return (
     <group ref={group} position={[0, 1.4, 0]} rotation={[0.55, -0.5, 0.08]} scale={narrow ? 0.75 : 1}>
-      {[-1, 1].map((side) => (
-        <group key={side} rotation={[0, -side * 0.22, 0]}>
+      {[-1, 1].map((side, index) => (
+        <group key={side} ref={(node) => { halves.current[index] = node; }} rotation={[0, -side * 0.22, 0]}>
           <mesh position={[side * 0.95, -0.02, -0.09]}>
             <boxGeometry args={[1.95, 2.6, 0.1]} />
             <meshStandardMaterial color="#ff7a59" roughness={0.5} />
           </mesh>
-          {[0, 1, 2, 3].map((leaf) => (
-            <mesh key={leaf} position={[side * 0.9, 0, leaf * 0.035]} rotation={[0, side * leaf * 0.02, 0]}>
-              <boxGeometry args={[1.78 - leaf * 0.02, 2.42, 0.02]} />
-              <meshStandardMaterial color="#fffaf0" roughness={0.9} />
-            </mesh>
-          ))}
+          <mesh position={[side * 0.9, 0, 0.05]}>
+            <boxGeometry args={[1.78, 2.42, 0.12]} />
+            <meshStandardMaterial color="#fffaf0" roughness={0.9} />
+          </mesh>
           {Array.from({ length: 11 }, (_, line) => (
             <mesh key={line} position={[side * 0.9, 0.85 - line * 0.17, 0.125]}>
               <planeGeometry args={[line === 10 ? 0.7 : 1.35, 0.028]} />
@@ -104,6 +156,12 @@ function Tome({ still }: { still: boolean }) {
           ))}
         </group>
       ))}
+      <group ref={leaf} visible={false} position={[0, 0, 0.14]}>
+        <mesh position={[0.9, 0, 0]}>
+          <planeGeometry args={[1.76, 2.4]} />
+          <meshStandardMaterial color="#fffdf6" side={THREE.DoubleSide} />
+        </mesh>
+      </group>
     </group>
   );
 }
@@ -218,8 +276,8 @@ function Moor({ still }: { still: boolean }) {
   );
 }
 
-export default function WorldCanvas({ scene, fov, progress, still, paused }: {
-  scene: Scene; fov: number; progress?: { current: number }; still: boolean; paused: boolean;
+export default function WorldCanvas({ scene, fov, progress, still, paused, controls = { open: true, flips: 0 } }: {
+  scene: Scene; fov: number; controls?: BookControls; progress?: { current: number }; still: boolean; paused: boolean;
 }) {
   const { sky, fog } = palette[scene];
   return (
@@ -237,7 +295,7 @@ export default function WorldCanvas({ scene, fov, progress, still, paused }: {
       <Rig progress={progress} still={still} />
       {scene === "intro" && (
         <>
-          <Tome still={still} />
+          <Tome still={still} controls={controls} />
           <Particles count={34} drift="float" color="#ff7a59" size={[0.2, 0.28]} seed={21} still={still} opacity={0.6} />
           <Particles count={220} drift="float" color="#6c5ce7" size={[0.05, 0.05]} seed={5} still={still} opacity={0.6} />
         </>

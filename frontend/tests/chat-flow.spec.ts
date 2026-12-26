@@ -34,3 +34,28 @@ test("missing provider configuration is visible and the user can retry", async (
   await expect(page.getByRole("log").getByRole("alert")).toContainText("Sarvam is not configured.");
   await expect(page.getByRole("textbox", { name: "Message" })).toHaveValue("Hello!");
 });
+
+test("reading the page unlocks more conversation", async ({ page }) => {
+  const levels: number[] = [];
+  await page.route("**/api/chat", async (route) => {
+    levels.push(route.request().postDataJSON().level);
+    await route.fulfill({ json: { reply: "Is that so?" } });
+  });
+  await page.goto("/chat/catherine");
+  await page.waitForLoadState("networkidle");
+  const box = page.getByRole("textbox", { name: "Message" });
+  for (let turn = 1; turn <= 4; turn++) {
+    await box.fill("Tell me " + turn);
+    await page.getByRole("button", { name: "Send message" }).click();
+    await expect(page.getByText("Is that so?")).toHaveCount(turn);
+  }
+  await expect(box).toBeDisabled();
+  await page.reload();
+  await expect(box).toBeDisabled();
+  await page.getByRole("button", { name: /Open the book/ }).click();
+  await page.getByRole("button", { name: /I’ve read it/ }).click();
+  await box.fill("What happened next?");
+  await page.getByRole("button", { name: "Send message" }).click();
+  await expect(page.getByText("Is that so?")).toHaveCount(1);
+  expect(levels).toEqual([1, 1, 1, 1, 2]);
+});

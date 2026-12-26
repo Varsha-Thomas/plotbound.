@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { parseChatRequest, MAX_MESSAGE_LENGTH } from "../src/features/chat/contracts.ts";
 import { createPersonaPrompt } from "../src/features/chat/personas.ts";
 import { requestSarvamReply, SARVAM_ENDPOINT, SARVAM_MODEL, SarvamError } from "../src/features/chat/sarvam.ts";
+import { createLimiter } from "../src/features/chat/limiter.ts";
+import { parseProgress, turnsLeft } from "../src/features/chat/progress.ts";
 import { handleChat } from "../src/features/chat/request-handler.ts";
 
 const input = {
@@ -66,4 +68,26 @@ test("upstream failures do not expose secret or internal upstream details", asyn
     requestSarvamReply(parseChatRequest(input)!, "test-key", async () => Response.json({ choices: [] })),
     SarvamError,
   );
+});
+
+test("reading unlocks a later scene and the level is bounded", () => {
+  const first = parseChatRequest({ ...input, level: 99 })!;
+  assert.equal(first.level, 1);
+  assert.doesNotMatch(createPersonaPrompt(first), /lively eyes/);
+  assert.match(createPersonaPrompt(parseChatRequest({ ...input, level: 2 })!), /lively eyes/);
+  assert.equal(turnsLeft(parseProgress('{"darcy":{"level":1,"used":4}}').darcy), 0);
+  assert.deepEqual(parseProgress("broken"), {});
+});
+
+test("limiter protects credits per minute and per day", () => {
+  let time = 0;
+  const allow = createLimiter(2, 3, () => time);
+  assert.equal(allow(), null);
+  assert.equal(allow(), null);
+  assert.match(allow()!, /Wait a minute/);
+  time = 61_000;
+  assert.equal(allow(), null);
+  assert.match(allow()!, /tomorrow/);
+  time = 90_000_000;
+  assert.equal(allow(), null);
 });

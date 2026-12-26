@@ -5,6 +5,7 @@ export type Book = {
   title: string;
   author: string;
   year: number;
+  genres: readonly string[];
   mood: string;
   description: string;
   skill: string;
@@ -34,6 +35,7 @@ export const books: readonly Book[] = [
     title: "Pride and Prejudice",
     author: "Jane Austen",
     year: 1813,
+    genres: ["Romance"],
     mood: "Candlelit ballrooms and first impressions",
     description: "A proud man, a sharp-witted woman and a remark that was never meant to be overheard.",
     skill: "Perspective-taking and communication",
@@ -46,6 +48,7 @@ export const books: readonly Book[] = [
     title: "Wuthering Heights",
     author: "Emily Brontë",
     year: 1847,
+    genres: ["Romance", "Gothic"],
     mood: "Wind, moorland and a house that remembers",
     description: "Two children against a cruel household, on moors where nothing is ever quite forgotten.",
     skill: "Emotional awareness and critical thinking",
@@ -120,3 +123,25 @@ export const characters: readonly Character[] = [
 
 export const bookOf = (id: World) => books.find((book) => book.id === id)!;
 export const castOf = (id: World) => characters.filter((character) => character.bookId === id);
+
+export const genres = ["All", "Romance", "Gothic", "Mystery", "Adventure", "Fantasy", "Coming of age", "Self-help"] as const;
+export type Genre = (typeof genres)[number];
+
+/** Listed in the library but not yet playable: no characters or passages. */
+export const upcoming: readonly { title: string; author: string; genres: readonly string[] }[] = [
+  { title: "Jane Eyre", author: "Charlotte Brontë", genres: ["Romance", "Gothic"] },
+  { title: "Little Women", author: "Louisa May Alcott", genres: ["Coming of age"] },
+  { title: "The Picture of Dorian Gray", author: "Oscar Wilde", genres: ["Gothic"] },
+  { title: "The Adventures of Sherlock Holmes", author: "Arthur Conan Doyle", genres: ["Mystery"] },
+  { title: "Frankenstein", author: "Mary Shelley", genres: ["Gothic"] },
+  { title: "Dracula", author: "Bram Stoker", genres: ["Gothic", "Adventure"] },
+  { title: "Great Expectations", author: "Charles Dickens", genres: ["Coming of age"] },
+  { title: "Alice's Adventures in Wonderland", author: "Lewis Carroll", genres: ["Fantasy", "Adventure"] },
+  { title: "Anne of Green Gables", author: "L. M. Montgomery", genres: ["Coming of age"] },
+  { title: "The Secret Garden", author: "Frances Hodgson Burnett", genres: ["Coming of age"] },
+  { title: "Emma", author: "Jane Austen", genres: ["Romance"] },
+  { title: "A Christmas Carol", author: "Charles Dickens", genres: ["Fantasy"] },
+  { title: "The Adventures of Tom Sawyer", author: "Mark Twain", genres: ["Adventure", "Coming of age"] },
+  { title: "How to Live on 24 Hours a Day", author: "Arnold Bennett", genres: ["Self-help"] },
+  { title: "Meditations", author: "Marcus Aurelius", genres: ["Self-help"] },
+];
