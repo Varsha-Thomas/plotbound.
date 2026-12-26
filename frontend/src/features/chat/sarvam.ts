@@ -30,7 +30,7 @@ export async function requestSarvamReply(
         model: SARVAM_MODEL,
         messages: [{ role: "system", content: createPersonaPrompt(request) }, ...request.messages],
         temperature: 0.8,
-        max_tokens: 200,
+        max_tokens: 500,
         stream: false,
       }),
       signal: AbortSignal.timeout(30_000),

@@ -5,6 +5,14 @@ export const languages = [
   { id: "ta", label: "தமிழ்", instruction: "natural Tamil" },
   { id: "tanglish", label: "Tanglish", instruction: "Tamil written in Latin script, naturally mixed with English" },
   { id: "hi", label: "हिन्दी", instruction: "natural Hindi" },
+  { id: "bn", label: "বাংলা", instruction: "natural Bengali, written in its own script" },
+  { id: "te", label: "తెలుగు", instruction: "natural Telugu, written in its own script" },
+  { id: "mr", label: "मराठी", instruction: "natural Marathi, written in its own script" },
+  { id: "gu", label: "ગુજરાતી", instruction: "natural Gujarati, written in its own script" },
+  { id: "kn", label: "ಕನ್ನಡ", instruction: "natural Kannada, written in its own script" },
+  { id: "ml", label: "മലയാളം", instruction: "natural Malayalam, written in its own script" },
+  { id: "pa", label: "ਪੰਜਾਬੀ", instruction: "natural Punjabi, written in its own script" },
+  { id: "od", label: "ଓଡ଼ିଆ", instruction: "natural Odia, written in its own script" },
 ] as const;
 
 export type Language = (typeof languages)[number]["id"];

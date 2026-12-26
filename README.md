@@ -19,7 +19,7 @@
 
 ## 📑 Contents
 
-[The problem](#-the-problem) · [What it does](#-what-it-does) · [Sarvam](#-how-sarvam-powers-it) · [Architecture](#-architecture) · [Tech stack](#-tech-stack) · [Project structure](#-project-structure) · [Quick start](#-quick-start) · [Tests](#-tests) · [Limitations](#-limitations) · [License](#-license)
+[The problem](#-the-problem) · [What it does](#-what-it-does) · [Try it](#%EF%B8%8F-try-it-in-60-seconds) · [Sarvam](#-how-sarvam-powers-it) · [Architecture](#-architecture) · [Tech stack](#-tech-stack) · [Project structure](#-project-structure) · [Quick start](#-quick-start) · [Tests](#-tests) · [Limitations](#-limitations) · [License](#-license)
 
 ## 📚 The problem
 
@@ -31,13 +31,22 @@ Plotbound lets you get to know a classic's characters before you read the book. 
 
 **A conversation, not a summary.** Ask Elizabeth why first impressions fooled her, or push Heathcliff on what he is angry about. Characters respond to what you said, share how they feel and do not just quote the book back at you.
 
-**In the language you think in.** English, Tamil, Tanglish or Hindi, so old English is not the first wall you hit.
+**In the language you think in.** English, Hindi, Bengali, Tamil, Telugu, Marathi, Gujarati, Kannada, Malayalam, Punjabi, Odia or Tanglish, so old English is not the first wall you hit.
 
 **Reading moves the story forward.** When a conversation reaches its limit, you are handed a real passage from the novel. Read it and the character will talk about what comes later.
 
 **Curiosity without the ending given away.** Characters are instructed to speak only from the point in the story you have reached.
 
 The pilot covers *Pride and Prejudice* and *Wuthering Heights*, with four characters, to test one question: can a conversation make someone want to open the book?
+
+## ⏱️ Try it in 60 seconds
+
+After the [quick start](#-quick-start), open http://localhost:3000/chat/heathcliff:
+
+1. Ask `Why are you so angry, Heathcliff?`
+2. Keep chatting until he hands you a page from the novel, then read it.
+3. Ask what he means to do about Hindley.
+4. Pick another language from the menu and ask again.
 
 ## 🧠 How Sarvam powers it
 
@@ -119,6 +128,7 @@ The tests mock Sarvam, so they cost nothing and do not prove the live connection
 - A hackathon prototype with no accounts. The rate limit is in memory, for one server.
 - Prompts limit spoilers but cannot guarantee it, and AI dialogue can be wrong.
 - Reading progress is stored in the browser and works on trust.
+- Replies in the eight newly added languages have not been checked by a speaker of each.
 - Voice is not built yet; see the [roadmap](docs/ROADMAP.md).
 
 ## 📄 License
