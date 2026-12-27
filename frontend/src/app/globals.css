@@ -143,6 +143,8 @@ select{font:600 13px var(--sans);color:var(--ink);background:var(--card);border:
 .chat-footer{padding:10px max(14px,calc((100% - 700px)/2)) 12px}
 .chat-form{display:flex;align-items:center;gap:6px;border:1px solid var(--ink);border-radius:99px;padding:5px}
 .chat-form:focus-within{box-shadow:4px 4px 0 var(--accent)}
+/* The rounded form shows focus, so the input needs no box of its own. */
+.chat-form input:focus-visible{outline:none}
 .chat-form input{flex:1;min-width:0;font:inherit;border:0;background:none;color:var(--ink);padding:8px 14px}
 .chat-form .button.primary{width:42px;height:42px;padding:0;flex-shrink:0}
 .mic{display:grid;place-items:center;width:38px;border:0;background:none;opacity:.35}
