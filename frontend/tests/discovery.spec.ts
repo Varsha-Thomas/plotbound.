@@ -39,3 +39,14 @@ test("genre filter narrows the shelf", async ({ page }) => {
   await page.getByRole("button", { name: "Gothic", exact: true }).click();
   await expect(page.getByRole("button", { name: "Enter Wuthering Heights" })).toBeVisible();
 });
+
+test("a whole book opens and remembers the page", async ({ page }) => {
+  await page.goto("/read/pride");
+  await expect(page.getByText("It is a truth universally acknowledged")).toBeVisible();
+  await page.getByRole("button", { name: "Next" }).click();
+  await expect(page.getByText(/^Page 2 of/)).toBeVisible();
+  await page.reload();
+  await expect(page.getByText(/^Page 2 of/)).toBeVisible();
+  await page.getByLabel("Jump to chapter").selectOption({ label: "Chapter 3" });
+  await expect(page.getByRole("heading", { name: "Chapter 3" })).toBeVisible();
+});

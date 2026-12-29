@@ -267,3 +267,16 @@ select{font:600 13px var(--sans);color:var(--ink);background:var(--card);border:
 .cover.cover-dracula{background:#d9b8bd}.cover.cover-jane{background:#e7d3c8}.cover.cover-women{background:#f0dfb8}.cover.cover-sherlock{background:#cfd9c6}.cover.cover-dorian{background:#d8d0e8}
 .cover.cover-sherlock strong,.cover.cover-dorian strong{font-size:17px}
 .cover-art{flex:none}
+/* Full-book reader */
+.reader{max-width:680px;margin:0 auto;padding:32px 20px 64px;text-align:center}
+.reader h1{font:400 34px/1.15 var(--serif)}
+.reader-by,.reader-note{color:var(--muted);font-size:13px}
+.reader select{margin:16px 0;max-width:100%;border:1px solid var(--line);border-radius:99px;padding:9px 14px;background:var(--card)}
+.reader article{text-align:left;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:clamp(18px,5vw,44px);font:400 18px/1.75 var(--serif);overflow-wrap:anywhere}
+.reader article p+p{margin-top:1em}
+.reader article h2{font:400 22px var(--serif);text-align:center;margin:.5em 0 1em}
+.reader-turn{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:22px 0;font-size:13px}
+.reader-turn button:disabled{opacity:.4}
+a.spine-link{display:block;width:100%;height:100%;color:inherit;text-decoration:none;transform-style:preserve-3d}
+.spine:focus-within .volume{transform:translate3d(34px,-18px,40px) rotateY(-78deg)}
+.spine:focus-within,.spine:hover{z-index:2}

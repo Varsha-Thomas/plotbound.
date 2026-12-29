@@ -11,6 +11,7 @@ import { Portrait } from "@/features/world/portrait";
 import { tilt, untilt } from "@/components/tilt";
 import { fresh, parseProgress, PROGRESS_KEY, turnsLeft, type Progress } from "@/features/chat/progress";
 import { bookOf, books, castOf, characters, genres, upcoming, type Character, type BookId, type Genre } from "./catalog";
+import { readId } from "@/features/reader/shelf";
 import { defaultPreferences, parsePreferences, selectCharacter, SHELF_KEY, toggleBook, type Preferences } from "./preferences";
 
 type Overlay = { type: "character"; character: Character } | { type: "shelf" } | null;
@@ -227,12 +228,16 @@ export function LibraryExperience() {
                 ))}
                 {shownUpcoming.map((item) => {
                   const look = upcoming.indexOf(item);
+                  const id = readId(item.title);
+                  const volume = (
+                    <span className="volume">
+                      <span className="face-spine"><span>{item.title}</span></span>
+                      <span className="face-cover" aria-hidden="true" data-title={item.title} data-author={item.author} />
+                    </span>
+                  );
                   return (
-                    <li key={item.title} tabIndex={0} className={"spine spine-" + (look % 7) + " tall-" + (look % 4)} title={item.title + " by " + item.author + " (coming soon)"}>
-                      <span className="volume">
-                        <span className="face-spine"><span>{item.title}</span></span>
-                        <span className="face-cover" aria-hidden="true" data-title={item.title} data-author={item.author} />
-                      </span>
+                    <li key={item.title} tabIndex={id ? undefined : 0} className={"spine spine-" + (look % 7) + " tall-" + (look % 4)} title={item.title + " by " + item.author + (id ? " (read now)" : " (coming soon)")}>
+                      {id ? <Link className="spine-link" href={"/read/" + id} aria-label={"Read " + item.title}>{volume}</Link> : volume}
                     </li>
                   );
                 })}
@@ -246,7 +251,7 @@ export function LibraryExperience() {
                 </button>
               ))}
             </div>
-            <p className="room-note">{shownBooks.length === 0 ? "Nothing to chat with in " + genre + " yet. These are coming soon." : "Pick a cover to meet its people. The spines are coming soon."}</p>
+            <p className="room-note">{shownBooks.length === 0 ? "No characters to chat with in " + genre + " yet. Open a spine to read." : "Pick a cover to meet its people, or a spine to read the book."}</p>
           </div>
           <div className="books">
             {shownBooks.map((book) => {
@@ -260,7 +265,7 @@ export function LibraryExperience() {
                   <p className="metadata">Practise: {book.skill}</p>
                   <div className="book-actions">
                     <button type="button" className="button secondary" aria-pressed={saved} aria-label={(saved ? "Saved: " : "Save ") + book.title} onClick={() => setPreferences((previous) => toggleBook(previous, book.id))}><Icon name={saved ? "check" : "bookmark"} />{saved ? "Saved" : "Save"}</button>
-                    <a className="text-button" href={book.source} target="_blank" rel="noreferrer">Original text</a>
+                    <Link className="text-button" href={"/read/" + book.id}>Read the whole book</Link>
                   </div>
                 </article>
               );

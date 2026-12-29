@@ -1,5 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { readable } from "../src/features/reader/shelf.ts";
 import { handleListen, handleSpeak } from "../src/features/voice/handlers.ts";
 import { parseHistories, serialiseHistories } from "../src/features/chat/history.ts";
 import { characters } from "../src/features/library/catalog.ts";
@@ -40,5 +42,13 @@ test("saved chats survive damage and keep only the latest messages", () => {
 test("every character has a persona for both levels", () => {
   for (const { id } of characters) {
     for (const level of [1, 2] as const) assert.ok(createPersonaPrompt({ characterId: id, language: "en", level, messages: [] }));
+  }
+});
+
+test("every readable book ships with pages", () => {
+  for (const id of Object.keys(readable)) {
+    const book = JSON.parse(readFileSync(new URL("../public/books/" + id + ".json", import.meta.url), "utf8"));
+    assert.ok(book.pages.length > 20, id);
+    for (const [, start] of book.chapters) assert.ok(start < book.pages.length, id);
   }
 });

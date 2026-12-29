@@ -155,6 +155,7 @@ export function CharacterChat({ character: initial }: { character: Character }) 
             <h3>Their vibe</h3>
             <p>{character.description}</p>
             <p className="tags">{character.traits.map((trait) => <span key={trait}>{trait}</span>)}</p>
+            <p><Link className="text-button" href={"/read/" + book.id}>Read the whole book</Link></p>
           </details>
         </aside>
         <section className="chat-panel" aria-label="Character conversation">

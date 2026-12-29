@@ -41,6 +41,8 @@ Plotbound lets you get to know a classic's characters before you read the book. 
 
 **Chats stay with you.** Conversations are saved in your browser, so you can pick up where you left off.
 
+**The whole book, when you want it.** Fifteen public-domain books can be read inside the app, page by page, and it remembers your place.
+
 **Curiosity without the ending given away.** Characters are instructed to speak only from the point in the story you have reached.
 
 The pilot covers *Pride and Prejudice*, *Wuthering Heights*, *Dracula*, *Jane Eyre*, *Little Women*, *The Adventures of Sherlock Holmes* and *The Picture of Dorian Gray*, with nine characters, to test one question: can a conversation make someone want to open the book?
@@ -101,6 +103,8 @@ frontend/
   src/features/library/  books, characters, shelf
   src/features/chat/     personas, Sarvam adapter, limits, progress
   src/features/voice/    speech handlers and microphone
+  src/features/reader/   full-book reader
+  public/books/          book texts as JSON
   src/features/world/    3D scenes and passage book
   tests/                 unit and browser tests
 docs/                    roadmap and screenshots
@@ -145,4 +149,4 @@ The tests mock Sarvam, so they cost nothing and do not prove the live connection
 
 ## 📄 License
 
-Code: [MIT](LICENSE). The quoted novels are in the public domain; see [Project Gutenberg](https://www.gutenberg.org/).
+Code: [MIT](LICENSE). The books are public-domain works. Some transcriptions come from editions with their own terms: Planet eBook (CC BY-NC 3.0 US) for *Pride and Prejudice*, *Jane Eyre*, *Emma* and *Tom Sawyer*, and James Gifford's McPherson Library edition (CC BY-NC-SA 3.0) for *Dorian Gray*. Each reader page names its source. The app is non-commercial.
