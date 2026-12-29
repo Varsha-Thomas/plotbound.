@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import type { Book, Passage } from "@/features/library/catalog";
 
@@ -24,7 +25,7 @@ export function OpenBook({ book, passage, speaker, read, onRead }: { book: Book;
       </div>
       <div className="folio-actions">
         {open && <button type="button" className="text-button" onClick={() => setOpen(false)}>Close the book</button>}
-        <a className="text-button" href={book.source} target="_blank" rel="noreferrer">Read the whole novel</a>
+        <Link className="text-button" href={"/read/" + book.id}>Read the whole novel</Link>
       </div>
     </figure>
   );
