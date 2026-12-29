@@ -37,9 +37,13 @@ Plotbound lets you get to know a classic's characters before you read the book. 
 
 **Reading moves the story forward.** When a conversation reaches its limit, you are handed a real passage from the novel. Read it and the character will talk about what comes later.
 
+**Hear them, and talk back.** Press Listen to hear a reply in the character's voice, or speak your message with the microphone and check the words before sending.
+
+**Chats stay with you.** Conversations are saved in your browser, so you can pick up where you left off.
+
 **Curiosity without the ending given away.** Characters are instructed to speak only from the point in the story you have reached.
 
-The pilot covers *Pride and Prejudice* and *Wuthering Heights*, with four characters, to test one question: can a conversation make someone want to open the book?
+The pilot covers *Pride and Prejudice*, *Wuthering Heights*, *Dracula*, *Jane Eyre*, *Little Women*, *The Adventures of Sherlock Holmes* and *The Picture of Dorian Gray*, with nine characters, to test one question: can a conversation make someone want to open the book?
 
 ## ⏱️ Try it in 60 seconds
 
@@ -54,6 +58,8 @@ Open https://plotbound-teal.vercel.app/chat/heathcliff:
 
 Every reply comes from Sarvam's `sarvam-105b-conversations` model. For each message, the server combines the character's voice, the reader's chosen language and the point reached in the story, then adds the recent conversation. The character is therefore written by our instructions and spoken by Sarvam, and the API key never reaches the browser.
 
+Listen uses Sarvam's Bulbul v3 (text to speech), with a different voice for each character. The microphone uses Saaras v4 (speech to text).
+
 <div align="center">
 <img src="docs/screenshots/chat.png" alt="Chat with a passage from the book" width="760">
 
@@ -67,10 +73,12 @@ flowchart LR
   R[Reader] --> UI[Next.js chat UI]
   UI -->|character, language, recent messages| API["/api/chat (server)"]
   API --> L[Request limits]
+  UI -->|reply text or recording| V["/api/speak and /api/listen (server)"]
+  V --> B2[Sarvam Bulbul and Saaras]
   L --> P[Persona and spoiler rules]
   P --> S[Sarvam Chat Completions V2]
   S -->|reply| UI
-  UI --- B[(Browser storage: shelf and reading progress)]
+  UI --- B[(Browser storage: shelf, reading progress and chats)]
 ```
 
 The API key stays on the server. Passages are stored word for word in the code and are never AI-generated.
@@ -80,7 +88,7 @@ The API key stays on the server. Passages are stored word for word in the code a
 | Layer | Technology |
 |---|---|
 | App | Next.js (App Router), React, TypeScript |
-| AI | Sarvam AI `sarvam-105b-conversations` |
+| AI | Sarvam AI `sarvam-105b-conversations`, `bulbul:v3`, `saaras:v4` |
 | 3D and motion | three.js, React Three Fiber, GSAP, CSS |
 | Testing | Node test runner, Playwright |
 | CI | GitHub Actions |
@@ -89,9 +97,10 @@ The API key stays on the server. Passages are stored word for word in the code a
 
 ```text
 frontend/
-  src/app/               pages, styles, chat API route
+  src/app/               pages, styles, API routes
   src/features/library/  books, characters, shelf
   src/features/chat/     personas, Sarvam adapter, limits, progress
+  src/features/voice/    speech handlers and microphone
   src/features/world/    3D scenes and passage book
   tests/                 unit and browser tests
 docs/                    roadmap and screenshots
@@ -110,7 +119,7 @@ cp .env.example .env.local     # Windows: copy .env.example .env.local
 
 Add your key to `.env.local` after `SARVAM_API_KEY=`, then run `npm run dev` and open http://localhost:3000. Never commit `.env.local`.
 
-`SARVAM_DAILY_LIMIT` (optional) sets the most chat requests per day; the default is 150.
+`SARVAM_DAILY_LIMIT` (optional) sets the most chat requests per day; the default is 150. `SARVAM_VOICE_DAILY_LIMIT` (optional) does the same for Listen and the microphone; the default is 100.
 
 ## 🧪 Tests
 
@@ -131,7 +140,8 @@ The tests mock Sarvam, so they cost nothing and do not prove the live connection
 - Prompts limit spoilers but cannot guarantee it, and AI dialogue can be wrong.
 - Reading progress is stored in the browser and works on trust.
 - Replies in the eight newly added languages have not been checked by a speaker of each.
-- Voice is not built yet; see the [roadmap](docs/ROADMAP.md).
+- Listen reads the first 700 characters of a reply, and recordings stop at 25 seconds.
+- The newer five books reuse the two 3D settings. See the [roadmap](docs/ROADMAP.md).
 
 ## 📄 License
 

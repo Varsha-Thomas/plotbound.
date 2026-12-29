@@ -1,7 +1,10 @@
+/** The two visual moods; every book borrows one. */
 export type World = "pride" | "wuthering";
+export type BookId = World | "dracula" | "jane" | "women" | "sherlock" | "dorian";
 
 export type Book = {
-  id: World;
+  id: BookId;
+  look: World;
   title: string;
   author: string;
   year: number;
@@ -18,7 +21,7 @@ export type Passage = { chapter: string; lines: readonly string[]; question: str
 
 export type Character = {
   id: string;
-  bookId: World;
+  bookId: BookId;
   name: string;
   role: string;
   description: string;
@@ -32,6 +35,7 @@ export type Character = {
 export const books: readonly Book[] = [
   {
     id: "pride",
+    look: "pride",
     title: "Pride and Prejudice",
     author: "Jane Austen",
     year: 1813,
@@ -45,6 +49,7 @@ export const books: readonly Book[] = [
   },
   {
     id: "wuthering",
+    look: "wuthering",
     title: "Wuthering Heights",
     author: "Emily Brontë",
     year: 1847,
@@ -55,6 +60,76 @@ export const books: readonly Book[] = [
     source: "https://www.gutenberg.org/ebooks/768",
     where: "Early chapters. Old Mr. Earnshaw has died and his son Hindley now rules Wuthering Heights.",
     people: [["Catherine Earnshaw", "daughter of the house"], ["Heathcliff", "taken in as a child by her father"], ["Hindley Earnshaw", "her brother, now the master"], ["Nelly Dean", "a servant who grew up beside them"]],
+  },
+  {
+    id: "dracula",
+    look: "wuthering",
+    title: "Dracula",
+    author: "Bram Stoker",
+    year: 1897,
+    genres: ["Gothic", "Adventure"],
+    mood: "Letters, shorthand and a long journey abroad",
+    description: "A young solicitor is away on business, and at home the letters are all anyone has.",
+    skill: "Noticing what is left unsaid",
+    source: "https://www.gutenberg.org/ebooks/345",
+    where: "Chapter 5. Mina writes to her friend Lucy while her fiancé Jonathan is abroad.",
+    people: [["Mina Murray", "assistant schoolmistress"], ["Jonathan Harker", "her fiancé, a solicitor"], ["Lucy Westenra", "her closest friend"]],
+  },
+  {
+    id: "jane",
+    look: "wuthering",
+    title: "Jane Eyre",
+    author: "Charlotte Brontë",
+    year: 1847,
+    genres: ["Romance", "Gothic"],
+    mood: "A cold house and a child who will not give in",
+    description: "An orphan in her aunt's house is punished for defending herself.",
+    skill: "Standing up for yourself",
+    source: "https://www.gutenberg.org/ebooks/1260",
+    where: "Chapters 1–2. Jane, aged ten, has been shut in the red-room.",
+    people: [["Jane Eyre", "an orphan, ten years old"], ["Mrs. Reed", "her aunt by marriage"], ["John Reed", "her bullying cousin"], ["Bessie", "a nursemaid"]],
+  },
+  {
+    id: "women",
+    look: "pride",
+    title: "Little Women",
+    author: "Louisa May Alcott",
+    year: 1868,
+    genres: ["Coming of age"],
+    mood: "Firelight, four sisters and a lean Christmas",
+    description: "Four sisters with little money and very different dreams.",
+    skill: "Family and self-acceptance",
+    source: "https://www.gutenberg.org/ebooks/514",
+    where: "Chapter 1. It is nearly Christmas and Father is away at the war.",
+    people: [["Jo March", "second sister, fifteen"], ["Meg", "the eldest"], ["Beth", "the gentle one"], ["Amy", "the youngest"]],
+  },
+  {
+    id: "sherlock",
+    look: "wuthering",
+    title: "The Adventures of Sherlock Holmes",
+    author: "Arthur Conan Doyle",
+    year: 1892,
+    genres: ["Mystery"],
+    mood: "Gaslight, footsteps and a knock at Baker Street",
+    description: "Every visitor brings a puzzle, and nothing small is unimportant.",
+    skill: "Careful observation",
+    source: "https://www.gutenberg.org/ebooks/1661",
+    where: "A Scandal in Bohemia, at the start. A strange note has just arrived at Baker Street.",
+    people: [["Sherlock Holmes", "consulting detective"], ["Dr. Watson", "his friend, lately married"]],
+  },
+  {
+    id: "dorian",
+    look: "pride",
+    title: "The Picture of Dorian Gray",
+    author: "Oscar Wilde",
+    year: 1890,
+    genres: ["Gothic"],
+    mood: "A summer studio heavy with roses",
+    description: "A young man sees his own portrait and wishes for something he should not.",
+    skill: "Questioning influence",
+    source: "https://www.gutenberg.org/ebooks/174",
+    where: "Chapter 2. Basil has just finished Dorian's portrait.",
+    people: [["Dorian Gray", "the sitter"], ["Basil Hallward", "the painter"], ["Lord Henry", "a clever, careless talker"]],
   },
 ];
 
@@ -119,22 +194,92 @@ export const characters: readonly Character[] = [
       question: "Is this justice, or the start of something worse?",
     },
   },
+  {
+    id: "mina",
+    bookId: "dracula",
+    name: "Mina Murray",
+    role: "The careful observer",
+    description: "Practical, loyal and always taking notes.",
+    traits: ["Diligent", "Loyal", "Sharp"],
+    introduction: "Forgive me, I was practising my shorthand. What would you like to know?",
+    prompts: ["What are you working on?", "Do you miss Jonathan?", "Who is Lucy to you?"],
+    passage: {
+      chapter: "Chapter 5",
+      lines: ["I have been working very hard lately, because I want to keep up with Jonathan’s studies, and I have been practicing shorthand very assiduously."],
+      question: "Why might she want so much to be useful?",
+    },
+  },
+  {
+    id: "jane",
+    bookId: "jane",
+    name: "Jane Eyre",
+    role: "The defiant child",
+    description: "Quiet, fierce and unwilling to accept unfairness.",
+    traits: ["Honest", "Proud", "Lonely"],
+    introduction: "They say I am a bad child. You may judge for yourself.",
+    prompts: ["Why were you locked in?", "What is it like living here?", "Is anyone kind to you?"],
+    passage: {
+      chapter: "Chapter 2",
+      lines: ["‘Unjust!—unjust!’ said my reason, forced by the agonising stimulus into precocious though transitory power"],
+      question: "When have you felt something was unjust and could not say so?",
+    },
+  },
+  {
+    id: "jo",
+    bookId: "women",
+    name: "Jo March",
+    role: "The restless sister",
+    description: "Blunt, funny and too big for the rules.",
+    traits: ["Bold", "Warm", "Impatient"],
+    introduction: "If you came to tell me to sit like a lady, you can go straight home.",
+    prompts: ["Why so grumpy about Christmas?", "Do you like being a girl?", "Tell me about your sisters."],
+    passage: {
+      chapter: "Chapter 1",
+      lines: ["I hate to think I've got to grow up, and be Miss March, and wear long gowns, and look as prim as a China Aster!"],
+      question: "What does growing up seem to take away from her?",
+    },
+  },
+  {
+    id: "holmes",
+    bookId: "sherlock",
+    name: "Sherlock Holmes",
+    role: "The observer",
+    description: "Exact, curious and easily bored.",
+    traits: ["Precise", "Dry", "Alert"],
+    introduction: "Sit down. You have something to ask, and you have been putting it off.",
+    prompts: ["What can you tell about me?", "What is this strange note?", "How is Watson?"],
+    passage: {
+      chapter: "A Scandal in Bohemia",
+      lines: ["You see, but you do not observe. The distinction is clear."],
+      question: "What did you see today without observing it?",
+    },
+  },
+  {
+    id: "dorian",
+    bookId: "dorian",
+    name: "Dorian Gray",
+    role: "The sitter",
+    description: "Charming, young and newly aware of it.",
+    traits: ["Charming", "Impressionable", "Restless"],
+    introduction: "Basil has made me stand for hours. Talk to me before I die of it.",
+    prompts: ["What do you think of the portrait?", "What did Lord Henry say?", "Are you afraid of growing old?"],
+    passage: {
+      chapter: "Chapter 2",
+      lines: ["I shall grow old, and horrid, and dreadful. But this picture will remain always young. It will never be older than this particular day of June…."],
+      question: "What would you trade to stay as you are today?",
+    },
+  },
 ];
 
-export const bookOf = (id: World) => books.find((book) => book.id === id)!;
-export const castOf = (id: World) => characters.filter((character) => character.bookId === id);
+export const bookOf = (id: BookId) => books.find((book) => book.id === id)!;
+export const castOf = (id: BookId) => characters.filter((character) => character.bookId === id);
 
 export const genres = ["All", "Romance", "Gothic", "Mystery", "Adventure", "Fantasy", "Coming of age", "Self-help"] as const;
 export type Genre = (typeof genres)[number];
 
 /** Listed in the library but not yet playable: no characters or passages. */
 export const upcoming: readonly { title: string; author: string; genres: readonly string[] }[] = [
-  { title: "Jane Eyre", author: "Charlotte Brontë", genres: ["Romance", "Gothic"] },
-  { title: "Little Women", author: "Louisa May Alcott", genres: ["Coming of age"] },
-  { title: "The Picture of Dorian Gray", author: "Oscar Wilde", genres: ["Gothic"] },
-  { title: "The Adventures of Sherlock Holmes", author: "Arthur Conan Doyle", genres: ["Mystery"] },
   { title: "Frankenstein", author: "Mary Shelley", genres: ["Gothic"] },
-  { title: "Dracula", author: "Bram Stoker", genres: ["Gothic", "Adventure"] },
   { title: "Great Expectations", author: "Charles Dickens", genres: ["Coming of age"] },
   { title: "Alice's Adventures in Wonderland", author: "Lewis Carroll", genres: ["Fantasy", "Adventure"] },
   { title: "Anne of Green Gables", author: "L. M. Montgomery", genres: ["Coming of age"] },

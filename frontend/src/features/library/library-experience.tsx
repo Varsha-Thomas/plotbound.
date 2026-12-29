@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
@@ -10,7 +10,7 @@ import { Backdrop, useReducedMotion } from "@/features/world/backdrop";
 import { Portrait } from "@/features/world/portrait";
 import { tilt, untilt } from "@/components/tilt";
 import { fresh, parseProgress, PROGRESS_KEY, turnsLeft, type Progress } from "@/features/chat/progress";
-import { bookOf, books, castOf, characters, genres, upcoming, type Character, type Genre, type World } from "./catalog";
+import { bookOf, books, castOf, characters, genres, upcoming, type Character, type BookId, type Genre } from "./catalog";
 import { defaultPreferences, parsePreferences, selectCharacter, SHELF_KEY, toggleBook, type Preferences } from "./preferences";
 
 type Overlay = { type: "character"; character: Character } | { type: "shelf" } | null;
@@ -33,17 +33,26 @@ function RoomArt() {
         const left = i % 2 === 0;
         const x = (left ? 225 : 905) + ((i * 37) % 80);
         const y = 60 + ((i * 53) % 400);
-        return <ellipse key={i} cx={x} cy={y} rx="15" ry="7" transform={"rotate(" + ((i * 47) % 180) + " " + x + " " + y + ")"} fill={i % 7 === 0 ? "#dcff5f" : i % 3 === 0 ? "#a9c19a" : "#c6d8b8"} />;
+        return <ellipse key={i} cx={x} cy={y} rx="15" ry="7" transform={"rotate(" + ((i * 47) % 180) + " " + x + " " + y + ")"} fill={i % 7 === 0 ? "#d9cfa4" : i % 3 === 0 ? "#a9c19a" : "#c6d8b8"} />;
       })}
     </svg>
   );
 }
 
+const extraArt: Record<Exclude<BookId, "pride" | "wuthering">, ReactNode> = {
+  dracula: (<><circle cx="50" cy="30" r="18" fill="#fff" /><path d="M22 92V50L30 36V50L42 44L50 24L58 44L70 50V36L78 50V92Z" fill="#3b1220" /><path d="M46 62H54V74H46Z" fill="#ffd27a" /></>),
+  jane: (<><path d="M26 92V30C26 6 74 6 74 30V92Z" fill="#fff6ee" /><path d="M50 14V92M26 52H74" stroke="#7a2e2e" strokeWidth="3" /><path d="M42 92V70C42 56 58 56 58 70V92Z" fill="#7a2e2e" /></>),
+  women: (<><path d="M14 92V60H86V92Z" fill="#fff6ee" />{[28, 43, 58, 73].map((x, i) => <g key={x} fill="#8a3b12"><circle cx={x} cy={40 + i * 3} r="6" /><path d={"M" + (x - 8) + " 70L" + x + " " + (46 + i * 3) + "L" + (x + 8) + " 70Z"} /></g>)}</>),
+  sherlock: (<><circle cx="42" cy="40" r="22" fill="#fff" stroke="#23304f" strokeWidth="6" /><path d="M58 56L82 82" stroke="#23304f" strokeWidth="9" strokeLinecap="round" /></>),
+  dorian: (<><path d="M24 14H76V88H24Z" fill="#c99a2e" /><path d="M32 22H68V80H32Z" fill="#fff6ee" /><circle cx="50" cy="42" r="11" fill="#4c3a67" /><path d="M36 80C36 52 64 52 64 80Z" fill="#4c3a67" /></>),
+};
+
 /** Original cover pictures: a figure in a gown, and a house on the moor. */
-function CoverArt({ world }: { world: World }) {
+function CoverArt({ id }: { id: BookId }) {
   return (
     <svg className="cover-art" viewBox="0 0 100 100" aria-hidden="true">
-      {world === "pride" ? (
+      {id === "pride" || id === "wuthering" ? (
+        id === "pride" ? (
         <>
           <path d="M18 92V42C18 -2 82 -2 82 42V92Z" fill="#fff6ee" />
           <path d="M50 36C42 36 43 24 50 24S58 36 50 36ZM46 36H54L56 50C66 64 72 80 76 92H24C28 80 34 64 44 50Z" fill="#c2410c" />
@@ -59,7 +68,8 @@ function CoverArt({ world }: { world: World }) {
           <path d="M14 76L17 52L8 42L18 48L19 34L22 49L30 40L21 56L20 76Z" fill="#23304f" />
           <path d="M0 92V76Q28 62 54 70T100 70V92Z" fill="#7d8fd1" />
         </>
-      )}
+        )
+      ) : extraArt[id]}
     </svg>
   );
 }
@@ -69,7 +79,7 @@ export function LibraryExperience() {
   const [preferences, setPreferences] = useState<Preferences>(defaultPreferences);
   const [ready, setReady] = useState(false);
   const [overlay, setOverlay] = useState<Overlay>(null);
-  const [world, setWorld] = useState<World | null>(null);
+  const [world, setWorld] = useState<BookId | null>(null);
   const [genre, setGenre] = useState<Genre>("All");
   const [tome, setTome] = useState({ open: true, flips: 0 });
   const root = useRef<HTMLDivElement>(null);
@@ -130,7 +140,7 @@ export function LibraryExperience() {
   const shownUpcoming = upcoming.filter(matches);
   const started = characters.filter((character) => { const entry = progressByCharacter[character.id]; return entry && (entry.used > 0 || entry.level === 2); });
 
-  function chooseBook(id: World) {
+  function chooseBook(id: BookId) {
     setWorld(id);
     requestAnimationFrame(() => document.getElementById("cast")?.scrollIntoView({ behavior: still ? "auto" : "smooth", block: "nearest" }));
   }
@@ -143,7 +153,7 @@ export function LibraryExperience() {
   const chosen = characters.find((item) => item.id === preferences.characterId);
 
   return (
-    <div ref={root} className="landing" data-world={world ?? "intro"}>
+    <div ref={root} className="landing" data-world={world ? bookOf(world).look : "intro"}>
       <header className="header">
         <a className="wordmark" href="#" aria-label="Plotbound home"><Icon name="book" />plotbound<span>.</span></a>
         <nav className="nav" aria-label="Main navigation">
@@ -155,7 +165,7 @@ export function LibraryExperience() {
         <div id="journey">
           <section className="hero" aria-labelledby="hero-heading">
             <div className="hero-copy">
-            <p className="sticker">✦ your next story awaits</p>
+            <p className="sticker">Your next story awaits</p>
             <h1 id="hero-heading">
               <span className="line"><span>Some stories</span></span>{" "}
               <span className="line"><span>are meant to</span></span>{" "}
@@ -167,7 +177,6 @@ export function LibraryExperience() {
             <div className="hero-stage">
               <Backdrop world="intro" progress={progress} controls={tome} />
               <span className="stage-hint">drag to spin the book</span>
-              <span className="float-chip two">no homework vibes</span>
               <Link className="ask-bubble" href="/chat/heathcliff">“Why are you so angry, Heathcliff?” <b>Ask him →</b></Link>
               <div className="stage-controls">
                 <button type="button" disabled={!tome.open} onClick={() => setTome((value) => ({ ...value, flips: value.flips + 1 }))}>Turn the page</button>
@@ -212,7 +221,7 @@ export function LibraryExperience() {
                 {shownBooks.map((book) => (
                   <li key={book.id}>
                     <button type="button" className={"cover cover-" + book.id} onClick={() => chooseBook(book.id)} aria-pressed={world === book.id} aria-label={"Enter " + book.title}>
-                      <strong>{book.title}</strong><CoverArt world={book.id} /><small>{book.author}</small>
+                      <strong>{book.title}</strong><CoverArt id={book.id} /><small>{book.author}</small>
                     </button>
                   </li>
                 ))}
@@ -260,7 +269,7 @@ export function LibraryExperience() {
           <div id="cast" aria-live="polite">
             {world && (
               <div className="cast" key={world}>
-                <div className="cast-window"><Backdrop world={world} fov={34} /><p>{bookOf(world).mood}</p></div>
+                <div className="cast-window"><Backdrop world={bookOf(world).look} fov={34} /><p>{bookOf(world).mood}</p></div>
                 <h2>Who will you meet in <em>{bookOf(world).title}</em>?</h2>
                 <div className="cast-grid">
                   {castOf(world).map((character) => (

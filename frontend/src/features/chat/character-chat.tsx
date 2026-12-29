@@ -8,14 +8,16 @@ import { OpenBook } from "@/features/world/open-book";
 import { Portrait } from "@/features/world/portrait";
 import { Backdrop } from "@/features/world/backdrop";
 import { fresh, parseProgress, PROGRESS_KEY, turnsLeft, type Progress } from "./progress";
+import { useVoice } from "@/features/voice/use-voice";
+import { HISTORY_KEY, parseHistories, serialiseHistories } from "./history";
 import { languages, MAX_HISTORY, MAX_MESSAGE_LENGTH, type ChatMessage, type Language } from "./contracts";
 
 type Histories = Record<string, ChatMessage[]>;
 
 const quickReplies = [
-  ["👀 wait, why?", "Wait, why do you say that?"],
-  ["🔥 hot take: you're wrong", "Hot take: I think you're wrong. Change my mind."],
-  ["🤔 what would you do?", "What would you do if you were me?"],
+  ["Wait, why?", "Wait, why do you say that?"],
+  ["I disagree", "Hot take: I think you're wrong. Change my mind."],
+  ["What would you do?", "What would you do if you were me?"],
 ] as const;
 
 const WIDE = "(min-width: 821px)";
@@ -41,12 +43,19 @@ export function CharacterChat({ character: initial }: { character: Character }) 
   const character = characters.find((item) => item.id === activeId) ?? initial;
   const book = bookOf(character.bookId);
   const messages = histories[activeId] ?? [];
-  const firstName = character.name.replace("Mr. ", "").split(" ")[0];
+  const firstName = character.name.replace("Mr. ", "").replace("Sherlock ", "").split(" ")[0];
+
+  const voice = useVoice(
+    (text) => { setDraft((old) => (old ? old + " " : "") + text); input.current?.focus(); },
+    setError,
+  );
 
   useEffect(() => {
     const frame = requestAnimationFrame(() => {
       try { setProgress(parseProgress(localStorage.getItem(PROGRESS_KEY))); }
       catch { /* Works without storage; progress then lasts until reload. */ }
+      try { setHistories(parseHistories(localStorage.getItem(HISTORY_KEY))); }
+      catch { /* Chats then last until reload. */ }
       setLoaded(true);
     });
     return () => cancelAnimationFrame(frame);
@@ -58,6 +67,12 @@ export function CharacterChat({ character: initial }: { character: Character }) 
     catch { /* Storage may be disabled. */ }
   }, [progress, loaded]);
 
+  useEffect(() => {
+    if (!loaded) return;
+    try { localStorage.setItem(HISTORY_KEY, serialiseHistories(histories)); }
+    catch { /* Storage may be disabled. */ }
+  }, [histories, loaded]);
+
   const entry = progress[activeId] ?? fresh;
   const left = turnsLeft(entry);
   const locked = left === 0;
@@ -68,6 +83,7 @@ export function CharacterChat({ character: initial }: { character: Character }) 
 
   function switchTo(next: Character) {
     if (pending || next.id === activeId) return;
+    voice.stopSpeaking();
     setActiveId(next.id);
     setError("");
     setDraft("");
@@ -116,14 +132,14 @@ export function CharacterChat({ character: initial }: { character: Character }) 
   }
 
   return (
-    <div className="chat-page" data-world={book.id}>
+    <div className="chat-page" data-world={book.look}>
       <header className="header">
         <Link href="/" className="wordmark" aria-label="Plotbound home"><Icon name="book"/>plotbound<span>.</span></Link>
         <Link className="quiet-link" href="/#library">The library <Icon name="chevron"/></Link>
       </header>
       <main className="chat-layout">
         <div className="chat-scene">
-          <Backdrop world={book.id} fov={34} />
+          <Backdrop world={book.look} fov={34} />
           <div className="chat-scene-caption" key={character.id}>
             <p className="sticker">{book.title}</p>
             <h1>{character.name}</h1>
@@ -153,7 +169,7 @@ export function CharacterChat({ character: initial }: { character: Character }) 
             <select id="chat-language" aria-label="Language" value={language} disabled={pending} onChange={(event) => setLanguage(event.target.value as Language)}>
               {languages.map((item) => <option value={item.id} key={item.id}>{item.label}</option>)}
             </select>
-            <button type="button" className="text-button chat-reset" disabled={pending || messages.length === 0} onClick={() => { setHistories((all) => ({ ...all, [activeId]: [] })); setError(""); setDraft(""); }}>Reset</button>
+            <button type="button" className="text-button chat-reset" disabled={pending || messages.length === 0} onClick={() => { voice.stopSpeaking(); setHistories((all) => ({ ...all, [activeId]: [] })); setError(""); setDraft(""); }}>Reset</button>
           </div>
           <div className="chat-thread" ref={thread} role="log" aria-label="Conversation messages" aria-live="polite">
             <div className="chat-message assistant">
@@ -164,6 +180,11 @@ export function CharacterChat({ character: initial }: { character: Character }) 
               <div className={"chat-message " + message.role} key={activeId + index}>
                 <span className="chat-speaker">{message.role === "user" ? "You" : character.name + " · AI"}</span>
                 <p>{message.content}</p>
+                {message.role === "assistant" && (
+                  <button type="button" className="listen" aria-pressed={voice.speaking === activeId + index} onClick={() => void voice.speak(activeId + index, message.content, activeId, language)}>
+                    {voice.speaking === activeId + index ? "Stop" : "Listen"}
+                  </button>
+                )}
               </div>
             ))}
             {/* The page is offered after a first answer, and stays available once messages run out. */}
@@ -198,10 +219,10 @@ export function CharacterChat({ character: initial }: { character: Character }) 
             <p className="turns">{left} {left === 1 ? "message" : "messages"} left{entry.level === 1 ? " before the next page" : ""}</p>
             <form className="chat-form" onSubmit={submit}>
               <input ref={input} aria-label="Message" placeholder={"Ask " + firstName + "…"} value={draft} onChange={(event) => setDraft(event.target.value)} maxLength={MAX_MESSAGE_LENGTH} disabled={pending || locked} />
-              <button type="button" className="mic" disabled aria-label="Voice is coming soon" title="Voice is coming soon"><Icon name="mic"/></button>
+              <button type="button" className="mic" aria-pressed={voice.mic === "recording"} aria-label={voice.mic === "recording" ? "Stop recording" : "Speak your message"} title={voice.mic === "recording" ? "Stop recording" : "Speak your message"} disabled={pending || locked || voice.mic === "working"} onClick={() => { setError(""); void voice.toggleMic(language); }}><Icon name="mic"/></button>
               <button className="button primary" type="submit" disabled={pending || locked || !draft.trim()} aria-label="Send message"><Icon name="arrow"/></button>
             </form>
-            <p className="chat-disclosure">AI-generated dialogue may be inaccurate. Messages are sent to Sarvam; avoid sensitive information.</p>
+            <p className="chat-disclosure">{voice.mic === "recording" ? "Listening… tap the mic again when you are done." : voice.mic === "working" ? "Writing that down…" : "AI dialogue may be inaccurate. Messages and recordings go to Sarvam; chats are saved in this browser."}</p>
           </div>
         </section>
       </main>

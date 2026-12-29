@@ -56,6 +56,7 @@ test("reading the page unlocks more conversation", async ({ page }) => {
   await page.getByRole("button", { name: /I’ve read it/ }).click();
   await box.fill("What happened next?");
   await page.getByRole("button", { name: "Send message" }).click();
-  await expect(page.getByText("Is that so?")).toHaveCount(1);
+  // Earlier replies are still there after the reload.
+  await expect(page.getByText("Is that so?")).toHaveCount(5);
   expect(levels).toEqual([1, 1, 1, 1, 2]);
 });
