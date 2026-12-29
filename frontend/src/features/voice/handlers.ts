@@ -12,6 +12,7 @@ const codes: Record<Language, string> = {
 const voices: Record<string, string> = {
   elizabeth: "priya", darcy: "aditya", catherine: "kavya", heathcliff: "rahul",
   mina: "ishita", jane: "shreya", jo: "simran", holmes: "ratan", dorian: "kabir",
+  jonathan: "amit", bessie: "pooja", meg: "neha", watson: "dev", henry: "shubh",
 };
 
 const isLanguage = (value: unknown): value is Language => languages.some(({ id }) => id === value);

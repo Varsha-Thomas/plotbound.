@@ -45,7 +45,7 @@ Plotbound lets you get to know a classic's characters before you read the book. 
 
 **Curiosity without the ending given away.** Characters are instructed to speak only from the point in the story you have reached.
 
-The pilot covers *Pride and Prejudice*, *Wuthering Heights*, *Dracula*, *Jane Eyre*, *Little Women*, *The Adventures of Sherlock Holmes* and *The Picture of Dorian Gray*, with nine characters, to test one question: can a conversation make someone want to open the book?
+The pilot covers *Pride and Prejudice*, *Wuthering Heights*, *Dracula*, *Jane Eyre*, *Little Women*, *The Adventures of Sherlock Holmes* and *The Picture of Dorian Gray*, with fourteen characters, to test one question: can a conversation make someone want to open the book?
 
 ## ⏱️ Try it in 60 seconds
 

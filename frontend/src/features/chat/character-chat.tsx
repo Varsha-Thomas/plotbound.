@@ -43,7 +43,7 @@ export function CharacterChat({ character: initial }: { character: Character }) 
   const character = characters.find((item) => item.id === activeId) ?? initial;
   const book = bookOf(character.bookId);
   const messages = histories[activeId] ?? [];
-  const firstName = character.name.replace("Mr. ", "").replace("Sherlock ", "").split(" ")[0];
+  const firstName = character.name.replace("Mr. ", "").replace("Sherlock ", "").replace("Dr. ", "").replace("Lord ", "").split(" ")[0];
 
   const voice = useVoice(
     (text) => { setDraft((old) => (old ? old + " " : "") + text); input.current?.focus(); },
